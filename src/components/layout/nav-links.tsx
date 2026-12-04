@@ -2,16 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, ListChecks, Settings, Wallet } from "lucide-react";
+import { CalendarDays, House, ListChecks, Menu, Repeat, Settings, Target, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 // Só entram aqui módulos que já funcionam. Cada fase adiciona o seu.
 export const NAV_ITEMS = [
   { href: "/inicio", label: "Início", Icon: House },
-  { href: "/financas", label: "Finanças", Icon: Wallet },
+  { href: "/agenda", label: "Agenda", Icon: CalendarDays },
   { href: "/tarefas", label: "Tarefas", Icon: ListChecks },
+  { href: "/rotina", label: "Rotina", Icon: Repeat },
+  { href: "/financas", label: "Finanças", Icon: Wallet },
+  { href: "/metas", label: "Metas", Icon: Target },
   { href: "/configuracoes", label: "Configurações", Icon: Settings },
 ] as const;
+
+// No celular cabem 5: o resto fica em "Mais".
+const MOBILE_ITEMS = [
+  { href: "/inicio", label: "Início", Icon: House },
+  { href: "/agenda", label: "Agenda", Icon: CalendarDays },
+  { href: "/tarefas", label: "Tarefas", Icon: ListChecks },
+  { href: "/financas", label: "Finanças", Icon: Wallet },
+  { href: "/mais", label: "Mais", Icon: Menu },
+] as const;
+const UNDER_MORE = ["/mais", "/rotina", "/metas", "/configuracoes"];
 
 function useIsActive() {
   const pathname = usePathname();
@@ -66,8 +79,8 @@ function BottomNavView({ isActive }: { isActive: (href: string) => boolean }) {
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="flex">
-        {NAV_ITEMS.map(({ href, label, Icon }) => {
-          const active = isActive(href);
+        {MOBILE_ITEMS.map(({ href, label, Icon }) => {
+          const active = href === "/mais" ? UNDER_MORE.some((p) => isActive(p)) : isActive(href);
           return (
             <li key={href} className="flex-1">
               <Link

@@ -19,7 +19,28 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
   estouro, cópia dos limites do mês anterior; gráfico de receitas x despesas dos últimos 6 meses
 - **Tarefas:** listas com cor, prioridade, prazo, anotações, subtarefas (um nível), visões
   Hoje / Próximos 7 dias / Todas / Entrada / Concluídas, atrasadas em destaque, conclusão
-  instantânea; tarefas do dia no Início
+  instantânea
+- **Agenda:** visões mês / semana / dia / lista; compromissos com horário ou dia inteiro,
+  vários dias, cores, lembrete (aviso dentro do app), repetição diária / semanal (dias
+  escolhidos) / mensal / anual com intervalo e data final, excluir uma ocorrência só;
+  tarefas com prazo aparecem no calendário
+- **Rotina:** atividades com horário, duração e dias da semana; marcar como feito; consistência
+  de 7 e 30 dias; histórico da semana por atividade; rotina de exemplo opcional
+- **Metas:** por valor (alvo, prazo, aportes e retiradas, quanto falta, quanto guardar por mês,
+  previsão no ritmo planejado) ou por etapas (checklist); concluir/reabrir
+- **Início:** resumo (saldo, tarefas, rotina, compromissos), avisos por regras (tarefas
+  atrasadas, contas a pagar, orçamento, metas atrasadas, lembretes), "Seu dia" com
+  compromissos + rotina + tarefas em ordem de horário e marcador do "agora", próximos
+  compromissos e metas
+- **Conta e LGPD:** exportar todos os dados (JSON), excluir a conta com todos os dados,
+  páginas de privacidade e termos
+
+## Antes de abrir para outras pessoas
+
+- Preencha `src/lib/site.ts` (e-mail de contato e responsável) — aparecem em Privacidade e Termos.
+- Revise os textos de `/privacidade` e `/termos` com um profissional: foram escritos para
+  descrever o que o app faz hoje, mas não substituem orientação jurídica.
+- Configure SMTP próprio no Supabase e ligue a proteção contra senhas vazadas.
 
 ## Como rodar
 

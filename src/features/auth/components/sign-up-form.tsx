@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { SubmitButton } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -51,7 +52,9 @@ export function SignUpForm() {
         Criar conta
       </SubmitButton>
       <p className="text-xs leading-relaxed text-muted">
-        Seus dados ficam só na sua conta. Você pode exportá-los ou excluir a conta quando quiser.
+        Ao criar a conta, você concorda com os{" "}
+        <Link href="/termos" className="underline underline-offset-2">termos de uso</Link> e a{" "}
+        <Link href="/privacidade" className="underline underline-offset-2">política de privacidade</Link>. Seus dados ficam só na sua conta, e você pode exportá-los ou excluir a conta quando quiser.
       </p>
     </form>
   );

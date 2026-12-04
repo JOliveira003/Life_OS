@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CalendarDays, Target, Wallet } from "lucide-react";
+import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { DeletedAccountNotice } from "@/features/account/deleted-notice";
 import { buttonClass } from "@/components/ui/button-styles";
 
 export default function LandingPage() {
@@ -14,6 +16,9 @@ export default function LandingPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-16 sm:px-8">
+        <Suspense fallback={null}>
+          <DeletedAccountNotice />
+        </Suspense>
         <h1 className="max-w-3xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
           Organize seu presente. Controle seu dinheiro.{" "}
           <span className="text-accent">Construa seu futuro.</span>
@@ -37,6 +42,11 @@ export default function LandingPage() {
           <Pillar Icon={Target} title="Seus objetivos" text="Metas com prazo e quanto guardar por mês para chegar lá." />
         </ul>
       </main>
+      <footer className="flex flex-wrap gap-4 border-t border-line px-5 py-6 text-sm text-muted sm:px-8">
+        <span>Life OS</span>
+        <Link href="/privacidade" className="hover:text-ink">Privacidade</Link>
+        <Link href="/termos" className="hover:text-ink">Termos de uso</Link>
+      </footer>
     </div>
   );
 }

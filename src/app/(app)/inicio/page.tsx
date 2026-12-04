@@ -1,16 +1,29 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { CalendarDays, CircleCheck, ListChecks, Target, Wallet } from "lucide-react";
-import { listTasks } from "@/features/tasks/queries";
-import { TaskItem } from "@/features/tasks/components/task-item";
-import { compareOpenTasks } from "@/lib/domain/tasks";
-import { todayIn } from "@/lib/domain/month";
+import { AlertTriangle, Bell, CalendarDays, Clock, ListChecks, Repeat, Target, Wallet } from "lucide-react";
 import { requireProfile } from "@/features/auth/session";
+import { listAccounts, listBudgets, listTransactionsOfMonth } from "@/features/finance/queries";
+import { listTasks } from "@/features/tasks/queries";
+import { listRoutineItems, listRoutineLogs } from "@/features/routine/queries";
+import { listEventsBetween } from "@/features/calendar/queries";
+import { listGoals } from "@/features/goals/queries";
+import { TaskCheckbox } from "@/features/tasks/components/task-checkbox";
+import { RoutineCheck } from "@/features/routine/components/routine-check";
+import { goalProgressText } from "@/features/goals/components/goal-card";
+import { Balance } from "@/features/finance/components/amount";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/cn";
+import { buildCalendarDays } from "@/lib/domain/calendar";
+import { budgetStatus, summarize } from "@/lib/domain/finance";
+import { formatBRL } from "@/lib/domain/money";
+import { currentMonth, dayHeading, todayIn } from "@/lib/domain/month";
+import { consistency, scheduledOn } from "@/lib/domain/routine";
+import { addDays, compareOpenTasks, isOverdue } from "@/lib/domain/tasks";
 import { firstName, greetingFor, longDate } from "@/lib/domain/time";
+import { zonedParts, zonedToUtc } from "@/lib/domain/zoned";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -20,109 +33,314 @@ const NOTICES: Record<string, string> = {
 
 export default function HomePage({ searchParams }: PageProps<"/inicio">) {
   return (
-    <Suspense fallback={<TodaySkeleton />}>
-      <Today searchParams={searchParams} />
+    <Suspense fallback={<HomeSkeleton />}>
+      <Home searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Today({ searchParams }: { searchParams: PageProps<"/inicio">["searchParams"] }) {
-  const [profile, params, tasks] = await Promise.all([requireProfile(), searchParams, listTasks()]);
-  if (!profile.onboarded_at) redirect("/onboarding");
-  const today = todayIn(profile.timezone);
-  const dueToday = tasks
-    .filter((t) => !t.parent_id && !t.completed_at && t.due_date !== null && t.due_date <= today)
-    .sort(compareOpenTasks);
+type TimelineEntry = {
+  key: string;
+  time: string | null; // null = dia inteiro / sem hora
+  title: string;
+  sub: string;
+  kind: "event" | "routine" | "task";
+  color?: string;
+  href: string;
+  check?: React.ReactNode;
+  done?: boolean;
+  late?: boolean;
+};
 
+async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["searchParams"] }) {
+  const [profile, params] = await Promise.all([requireProfile(), searchParams]);
+  if (!profile.onboarded_at) redirect("/onboarding");
+  const tz = profile.timezone;
   const now = new Date();
+  const today = todayIn(tz);
+  const month = currentMonth(tz);
+  const weekAhead = addDays(today, 8);
+
+  const [accounts, monthTx, budgets, tasks, routineItems, routineLogs, events, goals] = await Promise.all([
+    listAccounts(),
+    listTransactionsOfMonth(month),
+    listBudgets(month),
+    listTasks(),
+    listRoutineItems(),
+    listRoutineLogs(addDays(today, -6), today),
+    listEventsBetween(zonedToUtc(addDays(today, -1), "00:00", tz), zonedToUtc(weekAhead, "00:00", tz)),
+    listGoals(),
+  ]);
+
+  // ---- Finanças
+  const activeAccounts = accounts.filter((a) => !a.archived_at);
+  const total = activeAccounts.reduce((s, a) => s + a.balance_cents, 0);
+  const fin = summarize(monthTx);
+  const spentBy = new Map(fin.byCategory.map((c) => [c.categoryId, c.expenseCents]));
+  const budgetAlerts = budgets.filter((b) => budgetStatus(spentBy.get(b.category_id) ?? 0, b.limit_cents).level !== "ok");
+  const billsSoon = monthTx.filter((t) => t.kind === "expense" && t.status === "pending" && t.occurred_on <= addDays(today, 3));
+
+  // ---- Tarefas
+  const openTasks = tasks.filter((t) => !t.parent_id && !t.completed_at);
+  const overdueTasks = openTasks.filter((t) => isOverdue(t, today));
+  const todayTasks = tasks.filter((t) => !t.parent_id && t.due_date !== null && (t.due_date === today || (!t.completed_at && t.due_date < today))).sort(compareOpenTasks);
+
+  // ---- Rotina
+  const doneKeys = new Set(routineLogs.map((l) => `${l.item_id}:${l.log_date}`));
+  const activeRoutine = routineItems
+    .filter((i) => i.active)
+    .map((i) => ({ ...i, createdDate: zonedParts(new Date(i.created_at), tz).date }));
+  const routineToday = activeRoutine.filter((i) => scheduledOn(i, today));
+  const routineDone = routineToday.filter((i) => doneKeys.has(`${i.id}:${today}`)).length;
+  const routineWeek = consistency(activeRoutine, doneKeys, today, 7);
+
+  // ---- Agenda
+  const calDays = buildCalendarDays(events, [], today, weekAhead, tz);
+  const eventsToday = (calDays.get(today) ?? []).filter((i) => i.kind === "event");
+  const upcoming = [...calDays.entries()]
+    .filter(([d]) => d > today)
+    .flatMap(([, items]) => items.filter((i) => i.kind === "event" && i.day === i.firstDay))
+    .slice(0, 5);
+  const reminders = [...eventsToday, ...(calDays.get(addDays(today, 1)) ?? [])].filter(
+    (i) => i.start && i.reminderMinutes !== null && now.getTime() >= i.start.getTime() - i.reminderMinutes * 60_000 && now < i.start,
+  );
+
+  // ---- Metas
+  const openGoals = goals.filter((g) => !g.completed_at).slice(0, 3);
+  const goalsBehind = goals.filter((g) => !g.completed_at && goalProgressText(g, today).warn);
+
+  // ---- Linha do dia: compromissos, rotina e tarefas de hoje, por horário.
+  const timeline: TimelineEntry[] = [
+    ...eventsToday.map((e) => ({
+      key: e.key,
+      time: e.startTime,
+      title: e.title,
+      sub: e.allDay ? "Dia inteiro" : `${e.startTime}–${e.endTime}`,
+      kind: "event" as const,
+      color: e.color,
+      href: e.href,
+    })),
+    ...routineToday.map((i) => {
+      const done = doneKeys.has(`${i.id}:${today}`);
+      return {
+        key: `r:${i.id}`,
+        time: i.time_of_day.slice(0, 5),
+        title: i.title,
+        sub: `Rotina${i.duration_min ? ` · ${i.duration_min} min` : ""}`,
+        kind: "routine" as const,
+        href: "/rotina",
+        done,
+        check: <RoutineCheck itemId={i.id} date={today} done={done} label={i.title} />,
+      };
+    }),
+    ...todayTasks.map((t) => ({
+      key: `t:${t.id}`,
+      time: null,
+      title: t.title,
+      sub: t.due_date! < today ? "Tarefa atrasada" : "Tarefa para hoje",
+      kind: "task" as const,
+      href: `/tarefas/${t.id}`,
+      done: Boolean(t.completed_at),
+      late: !t.completed_at && t.due_date! < today,
+      check: <TaskCheckbox id={t.id} done={Boolean(t.completed_at)} label={t.title} />,
+    })),
+  ].sort((a, b) => (a.time === b.time ? 0 : a.time === null ? -1 : b.time === null ? 1 : a.time.localeCompare(b.time)));
+  const nowTime = zonedParts(now, tz).time;
+
+  // ---- Avisos (regras simples, sem IA)
+  const alerts: { tone: "warning" | "danger" | "info"; text: string; href: string }[] = [];
+  for (const r of reminders) alerts.push({ tone: "info", text: `Lembrete: ${r.title} às ${r.startTime}`, href: r.href });
+  if (overdueTasks.length) alerts.push({ tone: "danger", text: `${overdueTasks.length} ${overdueTasks.length === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`, href: "/tarefas?ver=hoje" });
+  if (billsSoon.length) alerts.push({ tone: "warning", text: `${billsSoon.length} ${billsSoon.length === 1 ? "conta a pagar" : "contas a pagar"} até ${dayHeading(addDays(today, 3)).split(", ")[1]} · ${formatBRL(billsSoon.reduce((s, t) => s + t.amount_cents, 0))}`, href: `/financas/lancamentos?mes=${month}` });
+  if (budgetAlerts.length) alerts.push({ tone: "warning", text: `${budgetAlerts.length} ${budgetAlerts.length === 1 ? "categoria perto ou acima" : "categorias perto ou acima"} do orçamento`, href: "/financas/orcamento" });
+  for (const g of goalsBehind) alerts.push({ tone: "warning", text: `Meta “${g.title}”: ${goalProgressText(g, today).hint?.toLowerCase()}`, href: `/metas/${g.id}` });
+  if (routineWeek.percent !== null && routineWeek.expected >= 5 && routineWeek.percent < 50) alerts.push({ tone: "info", text: `Sua rotina ficou em ${routineWeek.percent}% nos últimos 7 dias. Que tal começar pelo próximo item de hoje?`, href: "/rotina" });
+
   const name = firstName(profile.full_name);
   const notice = NOTICES[typeof params.aviso === "string" ? params.aviso : ""];
 
   return (
     <div className="space-y-8">
       {notice && <Notice tone="success">{notice}</Notice>}
-
       <header>
-        <p className="text-sm capitalize text-muted">{longDate(now, profile.timezone)}</p>
+        <p className="text-sm capitalize text-muted">{longDate(now, tz)}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-          {greetingFor(now, profile.timezone)}
+          {greetingFor(now, tz)}
           {name ? `, ${name}` : ""}.
         </h1>
       </header>
 
-      <section aria-labelledby="hoje" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 id="hoje" className="text-base font-semibold">Para hoje</h2>
-          <Link href="/tarefas?ver=hoje" className="text-sm text-muted hover:text-ink">Ver tarefas</Link>
-        </div>
-        {dueToday.length ? (
-          <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
-            {dueToday.slice(0, 6).map((t) => (
-              <TaskItem key={t.id} task={t} today={today} />
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-[var(--radius-card)] border border-dashed border-line-strong px-4 py-5 text-sm text-muted">
-            Nenhuma tarefa com prazo para hoje.{" "}
-            <Link href="/tarefas?ver=hoje" className="text-ink underline underline-offset-4">Adicionar</Link>
-          </p>
-        )}
-        {dueToday.length > 6 && <p className="text-sm text-muted">e mais {dueToday.length - 6} em Tarefas.</p>}
+      <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat href="/financas" Icon={Wallet} label="Saldo total" value={activeAccounts.length ? <Balance cents={total} /> : "—"} note={activeAccounts.length ? `Mês: +${formatBRL(fin.incomeCents)} / −${formatBRL(fin.expenseCents)}` : "Cadastre uma conta"} />
+        <Stat href="/tarefas?ver=hoje" Icon={ListChecks} label="Tarefas abertas" value={String(openTasks.length)} note={overdueTasks.length ? `${overdueTasks.length} atrasada(s)` : "Nenhuma atrasada"} warn={overdueTasks.length > 0} />
+        <Stat href="/rotina" Icon={Repeat} label="Rotina de hoje" value={routineToday.length ? `${routineDone}/${routineToday.length}` : "—"} note={routineWeek.percent !== null ? `${routineWeek.percent}% nos últimos 7 dias` : "Monte sua rotina"} />
+        <Stat href="/agenda" Icon={CalendarDays} label="Compromissos hoje" value={String(eventsToday.length)} note={upcoming.length ? `${upcoming.length} nos próximos dias` : "Nada nos próximos dias"} />
       </section>
 
-      <section aria-labelledby="em-construcao" className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
-        <h2 id="em-construcao" className="text-base font-semibold">
-          Seu Life OS está sendo montado
-        </h2>
-        <p className="mt-1 max-w-prose text-sm text-muted">
-          Sua conta e seu perfil já estão funcionando. Cada módulo aparece aqui e no menu quando
-          estiver pronto para uso — nada de telas de enfeite.
-        </p>
-        <ol className="mt-5 grid gap-3 sm:grid-cols-2">
-          <Step Icon={CircleCheck} done title="Conta e perfil" text="Login seguro, fuso horário e tema." />
-          <Step Icon={Wallet} done title="Finanças" text="Contas, lançamentos, saldos, orçamento e gráfico do mês." />
-          <Step Icon={ListChecks} done title="Tarefas" text="Listas, prioridades, prazos, subtarefas e atrasadas." />
-          <Step Icon={CalendarDays} title="Agenda e rotina" text="Calendário com recorrência e a rotina do dia." />
-          <Step Icon={Target} title="Metas" text="Objetivos com prazo, aportes e quanto falta." />
-        </ol>
-      </section>
+      {alerts.length > 0 && (
+        <section aria-labelledby="avisos" className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <h2 id="avisos" className="flex items-center gap-2 text-sm font-semibold">
+            <Bell className="size-4 text-muted" aria-hidden />
+            Avisos
+          </h2>
+          <ul className="mt-2 space-y-1.5">
+            {alerts.map((a, i) => (
+              <li key={i}>
+                <Link href={a.href} className={cn("flex items-start gap-2 text-sm hover:underline hover:underline-offset-4", a.tone === "danger" ? "text-negative" : a.tone === "warning" ? "text-warning" : "text-ink")}>
+                  <AlertTriangle className={cn("mt-0.5 size-3.5 shrink-0", a.tone === "info" && "hidden")} aria-hidden />
+                  {a.text}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+        <section aria-labelledby="linha" className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 id="linha" className="text-base font-semibold">Seu dia</h2>
+            <Link href={`/agenda?visao=dia&data=${today}`} className="text-sm text-muted hover:text-ink">Abrir agenda</Link>
+          </div>
+          {timeline.length === 0 ? (
+            <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong px-4 py-6 text-sm text-muted">
+              Nada para hoje ainda. Adicione um{" "}
+              <Link href={`/agenda/novo?data=${today}`} className="text-ink underline underline-offset-4">compromisso</Link>, uma{" "}
+              <Link href="/tarefas?ver=hoje" className="text-ink underline underline-offset-4">tarefa</Link> ou monte sua{" "}
+              <Link href="/rotina" className="text-ink underline underline-offset-4">rotina</Link>.
+            </div>
+          ) : (
+            <ol className="relative space-y-1 border-l-2 border-line pl-5">
+              {timeline.map((e, idx) => {
+                const isNowMarker = e.time !== null && e.time > nowTime && (idx === 0 || (timeline[idx - 1]!.time ?? "") <= nowTime);
+                return (
+                  <li key={e.key} className="relative">
+                    {isNowMarker && (
+                      <div className="relative -ml-5 mb-1 flex items-center gap-2 py-1 text-xs font-medium text-accent">
+                        <span className="-ml-[7px] size-3 rounded-full border-2 border-bg bg-accent" aria-hidden />
+                        Agora · {nowTime}
+                      </div>
+                    )}
+                    <div className={cn("flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface px-3 py-2.5", e.done && "opacity-60")}>
+                      <span className="tabular w-11 shrink-0 text-sm text-muted">{e.time ?? "—"}</span>
+                      {e.kind === "event" ? (
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: e.color }} aria-hidden />
+                      ) : e.kind === "routine" ? (
+                        <Clock className="size-3.5 shrink-0 text-muted" aria-hidden />
+                      ) : (
+                        <ListChecks className="size-3.5 shrink-0 text-muted" aria-hidden />
+                      )}
+                      <Link href={e.href} className="min-w-0 flex-1">
+                        <span className={cn("block truncate text-sm", e.done && "line-through")}>{e.title}</span>
+                        <span className={cn("block text-xs", e.late ? "text-negative" : "text-muted")}>{e.sub}</span>
+                      </Link>
+                      {e.check}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        <aside className="space-y-8">
+          <section aria-labelledby="proximos" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 id="proximos" className="text-base font-semibold">Próximos compromissos</h2>
+              <Link href="/agenda?visao=lista" className="text-sm text-muted hover:text-ink">Ver lista</Link>
+            </div>
+            {upcoming.length ? (
+              <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+                {upcoming.map((u) => (
+                  <li key={u.key}>
+                    <Link href={u.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2/60">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: u.color }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{u.title}</span>
+                        <span className="block text-xs capitalize text-muted">{dayHeading(u.day)}{u.startTime ? ` · ${u.startTime}` : ""}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">Nada nos próximos 7 dias.</p>
+            )}
+          </section>
+
+          <section aria-labelledby="metas" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 id="metas" className="text-base font-semibold">Metas em andamento</h2>
+              <Link href="/metas" className="text-sm text-muted hover:text-ink">Ver metas</Link>
+            </div>
+            {openGoals.length ? (
+              <ul className="space-y-3">
+                {openGoals.map((g) => {
+                  const t = goalProgressText(g, today);
+                  return (
+                    <li key={g.id}>
+                      <Link href={`/metas/${g.id}`} className="block space-y-1.5">
+                        <span className="flex justify-between gap-3 text-sm">
+                          <span className="truncate">{g.title}</span>
+                          <span className="tabular text-muted">{t.percent}%</span>
+                        </span>
+                        <span className="block h-1.5 rounded-full bg-surface-2">
+                          <span className="block h-1.5 rounded-full bg-accent" style={{ width: `${Math.max(t.percent, 2)}%` }} />
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">
+                <Target className="mr-1 inline size-3.5" aria-hidden />
+                <Link href="/metas/nova" className="text-ink underline underline-offset-4">Crie uma meta</Link> para acompanhar aqui.
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
 
-function Step({
+function Stat({
+  href,
   Icon,
-  title,
-  text,
-  done = false,
+  label,
+  value,
+  note,
+  warn = false,
 }: {
+  href: string;
   Icon: typeof Wallet;
-  title: string;
-  text: string;
-  done?: boolean;
+  label: string;
+  value: React.ReactNode;
+  note: string;
+  warn?: boolean;
 }) {
   return (
-    <li className="flex gap-3 rounded-[var(--radius-control)] border border-line p-4">
-      <Icon className={done ? "mt-0.5 size-4 shrink-0 text-accent" : "mt-0.5 size-4 shrink-0 text-muted"} aria-hidden />
-      <div>
-        <p className="text-sm font-medium">
-          {title}
-          <span className={done ? "ml-2 text-xs font-normal text-accent" : "ml-2 text-xs font-normal text-muted"}>
-            {done ? "pronto" : "em breve"}
-          </span>
-        </p>
-        <p className="mt-0.5 text-sm text-muted">{text}</p>
-      </div>
-    </li>
+    <Link href={href} className="rounded-[var(--radius-card)] border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+      <p className="flex items-center gap-1.5 text-xs text-muted">
+        <Icon className="size-3.5" aria-hidden />
+        {label}
+      </p>
+      <p className="tabular mt-1.5 truncate text-xl font-semibold">{value}</p>
+      <p className={cn("mt-0.5 truncate text-xs", warn ? "text-negative" : "text-muted")}>{note}</p>
+    </Link>
   );
 }
 
-function TodaySkeleton() {
+function HomeSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true" aria-label="Carregando">
       <div className="space-y-2">
         <Skeleton className="h-4 w-56" />
         <Skeleton className="h-9 w-72" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24 rounded-[var(--radius-card)]" />)}
       </div>
       <Skeleton className="h-64 w-full rounded-[var(--radius-card)]" />
     </div>

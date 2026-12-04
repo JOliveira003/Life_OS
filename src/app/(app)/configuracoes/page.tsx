@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { Download, LogOut } from "lucide-react";
+import { DeleteAccountForm } from "@/features/account/delete-account-form";
+import { buttonClass } from "@/components/ui/button-styles";
 import { requireProfile, requireUser } from "@/features/auth/session";
 import { signOut } from "@/features/auth/actions";
 import { saveProfile } from "@/features/profile/actions";
@@ -49,6 +52,21 @@ async function Settings() {
             Sair da conta
           </Button>
         </form>
+      </section>
+
+      <section aria-labelledby="dados" className="space-y-4 border-t border-line pt-8">
+        <h2 id="dados" className="text-base font-semibold">Seus dados</h2>
+        <p className="text-sm text-muted">
+          Você pode baixar tudo o que guardou no Life OS em um arquivo, ou excluir a conta com todos os dados.{" "}
+          <Link href="/privacidade" className="text-ink underline underline-offset-4">Política de privacidade</Link>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <a href="/configuracoes/exportar" className={buttonClass("secondary")} download>
+            <Download className="size-4" aria-hidden />
+            Exportar meus dados (JSON)
+          </a>
+        </div>
+        <DeleteAccountForm />
       </section>
     </>
   );

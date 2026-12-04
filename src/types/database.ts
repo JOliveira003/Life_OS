@@ -115,6 +115,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      events: {
+        Row: { id: string; user_id: string; title: string; description: string; starts_at: string; ends_at: string; all_day: boolean; color: string; reminder_minutes: number | null; recur_freq: string | null; recur_interval: number; recur_weekdays: number[] | null; recur_until: string | null; exdates: string[]; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id?: string; title: string; description?: string; starts_at: string; ends_at: string; all_day?: boolean; color?: string; reminder_minutes?: number | null; recur_freq?: string | null; recur_interval?: number; recur_weekdays?: number[] | null; recur_until?: string | null; exdates?: string[]; created_at?: string; updated_at?: string };
+        Update: { id?: string; user_id?: string; title?: string; description?: string; starts_at?: string; ends_at?: string; all_day?: boolean; color?: string; reminder_minutes?: number | null; recur_freq?: string | null; recur_interval?: number; recur_weekdays?: number[] | null; recur_until?: string | null; exdates?: string[]; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      goal_contributions: {
+        Row: { id: string; user_id: string; goal_id: string; amount_cents: number; contributed_on: string; note: string; created_at: string };
+        Insert: { id?: string; user_id?: string; goal_id: string; amount_cents: number; contributed_on: string; note?: string; created_at?: string };
+        Update: { id?: string; user_id?: string; goal_id?: string; amount_cents?: number; contributed_on?: string; note?: string; created_at?: string };
+        Relationships: [];
+      };
+      goal_milestones: {
+        Row: { id: string; user_id: string; goal_id: string; title: string; completed_at: string | null; created_at: string };
+        Insert: { id?: string; user_id?: string; goal_id: string; title: string; completed_at?: string | null; created_at?: string };
+        Update: { id?: string; user_id?: string; goal_id?: string; title?: string; completed_at?: string | null; created_at?: string };
+        Relationships: [];
+      };
+      goals: {
+        Row: { id: string; user_id: string; title: string; category: string; kind: string; target_cents: number | null; monthly_plan_cents: number | null; deadline: string | null; notes: string; completed_at: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id?: string; title: string; category?: string; kind: string; target_cents?: number | null; monthly_plan_cents?: number | null; deadline?: string | null; notes?: string; completed_at?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; user_id?: string; title?: string; category?: string; kind?: string; target_cents?: number | null; monthly_plan_cents?: number | null; deadline?: string | null; notes?: string; completed_at?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      routine_items: {
+        Row: { id: string; user_id: string; title: string; time_of_day: string; duration_min: number | null; weekdays: number[]; active: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id?: string; title: string; time_of_day: string; duration_min?: number | null; weekdays: number[]; active?: boolean; created_at?: string; updated_at?: string };
+        Update: { id?: string; user_id?: string; title?: string; time_of_day?: string; duration_min?: number | null; weekdays?: number[]; active?: boolean; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      routine_logs: {
+        Row: { id: string; user_id: string; item_id: string; log_date: string; created_at: string };
+        Insert: { id?: string; user_id?: string; item_id: string; log_date: string; created_at?: string };
+        Update: { id?: string; user_id?: string; item_id?: string; log_date?: string; created_at?: string };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -278,7 +314,7 @@ export type Database = {
         Relationships: [];
       };
     };
-    Functions: { [_ in never]: never };
+    Functions: { delete_my_account: { Args: never; Returns: undefined } };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };
@@ -307,3 +343,12 @@ export type Transaction = Omit<Tables<"transactions">, "kind" | "status"> & {
 
 export type TaskList = Tables<"task_lists">;
 export type Task = Tables<"tasks">;
+
+export type CalendarEvent = Omit<Tables<"events">, "recur_freq"> & {
+  recur_freq: "daily" | "weekly" | "monthly" | "yearly" | null;
+};
+export type Goal = Omit<Tables<"goals">, "kind"> & { kind: "amount" | "milestones" };
+export type GoalContribution = Tables<"goal_contributions">;
+export type GoalMilestone = Tables<"goal_milestones">;
+export type RoutineItem = Tables<"routine_items">;
+export type RoutineLog = Tables<"routine_logs">;

@@ -4,7 +4,7 @@ import { updateSession } from "@/lib/supabase/proxy";
 // Telas só para quem NÃO está logado (quem já entrou vai para o Início).
 const GUEST_ONLY = ["/entrar", "/criar-conta", "/recuperar-senha"];
 // Telas abertas a todos.
-const PUBLIC = ["/", "/auth"];
+const PUBLIC = ["/", "/auth", "/privacidade", "/termos"];
 
 function matches(pathname: string, prefixes: string[]) {
   return prefixes.some((p) =>
