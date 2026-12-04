@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Settings, Wallet } from "lucide-react";
+import { House, ListChecks, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 // Só entram aqui módulos que já funcionam. Cada fase adiciona o seu.
 export const NAV_ITEMS = [
   { href: "/inicio", label: "Início", Icon: House },
   { href: "/financas", label: "Finanças", Icon: Wallet },
+  { href: "/tarefas", label: "Tarefas", Icon: ListChecks },
   { href: "/configuracoes", label: "Configurações", Icon: Settings },
 ] as const;
 

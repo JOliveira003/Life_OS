@@ -151,6 +151,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      task_lists: {
+        Row: { color: string; created_at: string; id: string; name: string; updated_at: string; user_id: string };
+        Insert: { color?: string; created_at?: string; id?: string; name: string; updated_at?: string; user_id?: string };
+        Update: { color?: string; created_at?: string; id?: string; name?: string; updated_at?: string; user_id?: string };
+        Relationships: [];
+      };
+      tasks: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          due_date: string | null;
+          id: string;
+          list_id: string | null;
+          notes: string;
+          parent_id: string | null;
+          priority: number;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          list_id?: string | null;
+          notes?: string;
+          parent_id?: string | null;
+          priority?: number;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          list_id?: string | null;
+          notes?: string;
+          parent_id?: string | null;
+          priority?: number;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       transactions: {
         Row: {
           account_id: string;
@@ -256,3 +304,6 @@ export type Transaction = Omit<Tables<"transactions">, "kind" | "status"> & {
   kind: TransactionKind;
   status: TransactionStatus;
 };
+
+export type TaskList = Tables<"task_lists">;
+export type Task = Tables<"tasks">;

@@ -17,6 +17,9 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
   resumo do mês e gastos por categoria
 - **Orçamento:** limite mensal por categoria de despesa, alerta a partir de 80%, aviso de
   estouro, cópia dos limites do mês anterior; gráfico de receitas x despesas dos últimos 6 meses
+- **Tarefas:** listas com cor, prioridade, prazo, anotações, subtarefas (um nível), visões
+  Hoje / Próximos 7 dias / Todas / Entrada / Concluídas, atrasadas em destaque, conclusão
+  instantânea; tarefas do dia no Início
 
 ## Como rodar
 

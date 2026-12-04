@@ -89,3 +89,27 @@ export function SelectField({
     </FieldShell>
   );
 }
+
+export function TextAreaField({
+  label,
+  name,
+  errors,
+  hint,
+  className,
+  ...textarea
+}: Common & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "name">) {
+  const id = useId();
+  const invalid = Boolean(errors?.length);
+  return (
+    <FieldShell id={id} label={label} name={name} errors={errors} hint={hint} className={className}>
+      <textarea
+        id={id}
+        name={name}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={cn(control, "h-auto min-h-24 py-2.5 leading-relaxed")}
+        {...textarea}
+      />
+    </FieldShell>
+  );
+}

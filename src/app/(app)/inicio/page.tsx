@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { CalendarDays, CircleCheck, Target, Wallet } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, CircleCheck, ListChecks, Target, Wallet } from "lucide-react";
+import { listTasks } from "@/features/tasks/queries";
+import { TaskItem } from "@/features/tasks/components/task-item";
+import { compareOpenTasks } from "@/lib/domain/tasks";
+import { todayIn } from "@/lib/domain/month";
 import { requireProfile } from "@/features/auth/session";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,8 +27,12 @@ export default function HomePage({ searchParams }: PageProps<"/inicio">) {
 }
 
 async function Today({ searchParams }: { searchParams: PageProps<"/inicio">["searchParams"] }) {
-  const [profile, params] = await Promise.all([requireProfile(), searchParams]);
+  const [profile, params, tasks] = await Promise.all([requireProfile(), searchParams, listTasks()]);
   if (!profile.onboarded_at) redirect("/onboarding");
+  const today = todayIn(profile.timezone);
+  const dueToday = tasks
+    .filter((t) => !t.parent_id && !t.completed_at && t.due_date !== null && t.due_date <= today)
+    .sort(compareOpenTasks);
 
   const now = new Date();
   const name = firstName(profile.full_name);
@@ -41,6 +50,26 @@ async function Today({ searchParams }: { searchParams: PageProps<"/inicio">["sea
         </h1>
       </header>
 
+      <section aria-labelledby="hoje" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="hoje" className="text-base font-semibold">Para hoje</h2>
+          <Link href="/tarefas?ver=hoje" className="text-sm text-muted hover:text-ink">Ver tarefas</Link>
+        </div>
+        {dueToday.length ? (
+          <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+            {dueToday.slice(0, 6).map((t) => (
+              <TaskItem key={t.id} task={t} today={today} />
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-[var(--radius-card)] border border-dashed border-line-strong px-4 py-5 text-sm text-muted">
+            Nenhuma tarefa com prazo para hoje.{" "}
+            <Link href="/tarefas?ver=hoje" className="text-ink underline underline-offset-4">Adicionar</Link>
+          </p>
+        )}
+        {dueToday.length > 6 && <p className="text-sm text-muted">e mais {dueToday.length - 6} em Tarefas.</p>}
+      </section>
+
       <section aria-labelledby="em-construcao" className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
         <h2 id="em-construcao" className="text-base font-semibold">
           Seu Life OS está sendo montado
@@ -51,8 +80,9 @@ async function Today({ searchParams }: { searchParams: PageProps<"/inicio">["sea
         </p>
         <ol className="mt-5 grid gap-3 sm:grid-cols-2">
           <Step Icon={CircleCheck} done title="Conta e perfil" text="Login seguro, fuso horário e tema." />
-          <Step Icon={Wallet} done title="Finanças" text="Contas, categorias, lançamentos e saldos. Orçamento e gráficos chegam em seguida." />
-          <Step Icon={CalendarDays} title="Agenda, tarefas e rotina" text="Calendário com recorrência, listas e hábitos do dia." />
+          <Step Icon={Wallet} done title="Finanças" text="Contas, lançamentos, saldos, orçamento e gráfico do mês." />
+          <Step Icon={ListChecks} done title="Tarefas" text="Listas, prioridades, prazos, subtarefas e atrasadas." />
+          <Step Icon={CalendarDays} title="Agenda e rotina" text="Calendário com recorrência e a rotina do dia." />
           <Step Icon={Target} title="Metas" text="Objetivos com prazo, aportes e quanto falta." />
         </ol>
       </section>
