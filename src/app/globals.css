@@ -1,26 +1,119 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Life OS — tokens visuais
+ * "Papel e tinta, com um fio verde": superfícies calmas, verde só onde há
+ * dinheiro entrando ou progresso. Todas as cores vivem aqui; os componentes
+ * usam apenas os nomes semânticos (bg-surface, text-muted, border-line…).
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Tema escuro manual + "seguir o sistema" quando data-theme não for fixo. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #f5f6f3;
+  --surface: #ffffff;
+  --surface-2: #eef0ec;
+  --line: #e3e5e0;
+  --line-strong: #cdd1ca;
+  --ink: #16191c;
+  --muted: #5f666d;
+  --accent: #0f7b52;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f2ea;
+  --negative: #b4493b;
+  --negative-soft: #f8e9e6;
+  --info: #3a5ba0;
+  --focus: #0f7b52;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --bg: #121416;
+    --surface: #1a1d20;
+    --surface-2: #22262a;
+    --line: #2a2e32;
+    --line-strong: #3a3f44;
+    --ink: #e9ebe8;
+    --muted: #9aa1a8;
+    --accent: #3ccb8a;
+    --accent-ink: #0d1f17;
+    --accent-soft: #173326;
+    --negative: #f07a6a;
+    --negative-soft: #3a211d;
+    --info: #8aa8e8;
+    --focus: #3ccb8a;
+    color-scheme: dark;
   }
 }
 
+:root[data-theme="dark"] {
+  --bg: #121416;
+  --surface: #1a1d20;
+  --surface-2: #22262a;
+  --line: #2a2e32;
+  --line-strong: #3a3f44;
+  --ink: #e9ebe8;
+  --muted: #9aa1a8;
+  --accent: #3ccb8a;
+  --accent-ink: #0d1f17;
+  --accent-soft: #173326;
+  --negative: #f07a6a;
+  --negative-soft: #3a211d;
+  --info: #8aa8e8;
+  --focus: #3ccb8a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-info: var(--info);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+}
+
+/* Números de dinheiro e datas não "dançam" em colunas. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

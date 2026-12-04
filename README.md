@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Life OS
 
-## Getting Started
+Plataforma de organização da vida pessoal: agenda, tarefas, rotina, finanças e metas.
+Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (Postgres + Auth + RLS) · Vercel.
 
-First, run the development server:
+## O que já funciona (Semana 0 + autenticação)
+
+- Cadastro com confirmação por e-mail, login, logout, recuperação e redefinição de senha
+- Onboarding (nome, fuso horário detectado do aparelho, tema)
+- Configurações de perfil persistidas no banco; tema claro/escuro/automático sem "piscar"
+- Proteção de rotas no `proxy.ts` + checagem de sessão em cada página e Server Action
+- Tabela `profiles` com RLS testada (um usuário não lê nem altera dados de outro)
+- Casca do app: menu lateral no computador, barra inferior no celular
+
+## Como rodar
+
+### 1. Criar o projeto no Supabase
+
+1. Em [supabase.com](https://supabase.com), crie um projeto na região **South America (São Paulo)**.
+2. Em **Authentication → URL Configuration**:
+   - Site URL: `http://localhost:3000` (depois, a URL da Vercel)
+   - Redirect URLs: `http://localhost:3000/**` e, depois, `https://SEU-DOMINIO/**`
+3. Em **Authentication → Providers → Email**: deixe "Confirm email" ligado.
+4. Em **Authentication → Policies/Passwords**: mínimo 8 caracteres, com letras e números.
+5. **Antes de abrir para outras pessoas**, configure SMTP próprio (Resend) em
+   **Authentication → SMTP Settings**. O SMTP padrão do Supabase serve só para testes.
+
+### 2. Aplicar o banco
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx supabase login
+npx supabase link --project-ref SEU_PROJECT_REF
+npm run db:push        # aplica supabase/migrations
+npm run db:types       # opcional: regenera src/types/database.ts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Variáveis de ambiente
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env.local
+# preencha NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+# (Project Settings → API Keys). Nunca use a service_role no app.
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. Rodar
 
-## Learn More
+```bash
+npm install
+npm run dev            # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+### E-mails que funcionam em qualquer aparelho (opcional, recomendado)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Com o modelo padrão, o link de confirmação só funciona no mesmo navegador do cadastro.
+Para funcionar em qualquer aparelho (ex.: cadastro no computador, e-mail aberto no celular),
+com SMTP próprio configurado, edite os modelos em **Authentication → Email Templates**:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding`
+- Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/redefinir-senha`
 
-## Deploy on Vercel
+A rota `/auth/confirm` aceita os dois formatos.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor de desenvolvimento |
+| `npm run build` | build de produção (valida as regras de Suspense/Cache Components) |
+| `npm test` | testes de regras de negócio (Vitest) |
+| `npm run test:db` | aplica as migrações num Postgres temporário e testa a RLS (sem Docker; precisa do Postgres instalado) |
+| `npm run check` | tipos + lint + testes + testes do banco |
+
+## Estrutura
+
+```
+supabase/migrations/   SQL versionado (tabelas, RLS, triggers)
+tests/db/              testes de segurança do banco
+tests/unit/            testes de regras de negócio
+src/proxy.ts           sessão e proteção de rotas (antigo middleware)
+src/app/(auth)/        entrar, criar-conta, recuperar-senha, redefinir-senha
+src/app/(app)/         área logada: inicio, configuracoes
+src/app/onboarding/    primeiro acesso
+src/app/auth/confirm/  destino dos links de e-mail
+src/features/          um módulo por domínio (actions, schemas, componentes)
+src/components/        UI compartilhada e layout
+src/lib/               supabase, regras puras (domain/), utilitários
+```
+
+## Convenções
+
+- Toda tabela de usuário tem RLS ligada e política de dono; teste em `tests/db/`.
+- Escrita só por Server Actions, com validação Zod no servidor.
+- Dinheiro sempre em centavos inteiros (a partir do módulo de finanças).
+- Um item só entra no menu quando o módulo funciona de ponta a ponta.
