@@ -7,6 +7,8 @@ export type FormState = {
   fieldErrors?: Record<string, string[] | undefined>;
   /** Valores enviados, para o formulário não "esvaziar" após um erro. Nunca inclui senhas. */
   values?: Record<string, string>;
+  /** Muda a cada sucesso: usado como key para recomeçar um formulário limpo. */
+  nonce?: string;
 };
 
 export const idle: FormState = { status: "idle" };

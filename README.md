@@ -3,7 +3,7 @@
 Plataforma de organização da vida pessoal: agenda, tarefas, rotina, finanças e metas.
 Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (Postgres + Auth + RLS) · Vercel.
 
-## O que já funciona (Semana 0 + autenticação)
+## O que já funciona
 
 - Cadastro com confirmação por e-mail, login, logout, recuperação e redefinição de senha
 - Onboarding (nome, fuso horário detectado do aparelho, tema)
@@ -11,6 +11,10 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
 - Proteção de rotas no `proxy.ts` + checagem de sessão em cada página e Server Action
 - Tabela `profiles` com RLS testada (um usuário não lê nem altera dados de outro)
 - Casca do app: menu lateral no computador, barra inferior no celular
+- **Finanças:** contas (com saldo inicial, arquivar/excluir), categorias de receita e despesa
+  (com sugestões prontas), lançamentos de receita, despesa e transferência, previstos
+  (contas a pagar/receber), filtro por mês e por conta, saldo por conta calculado pelo banco,
+  resumo do mês e gastos por categoria
 
 ## Como rodar
 

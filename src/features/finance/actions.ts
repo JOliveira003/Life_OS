@@ -1,0 +1,231 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/features/auth/session";
+import { fieldErrorsOf, textFields, type FormState } from "@/lib/forms";
+import { accountSchema, categorySchema, idSchema, transactionSchema } from "./schemas";
+import { SUGGESTED_CATEGORIES } from "./constants";
+
+type DbError = { code?: string; message: string } | null;
+
+function refresh() {
+  revalidatePath("/financas", "layout");
+  revalidatePath("/inicio");
+}
+
+/** Traduz erros do banco em mensagens que a pessoa entende. */
+function dbMessage(error: NonNullable<DbError>, what: "conta" | "categoria" | "lançamento"): string {
+  switch (error.code) {
+    case "23505":
+      return what === "conta"
+        ? "Você já tem uma conta ativa com esse nome."
+        : "Você já tem uma categoria desse tipo com esse nome.";
+    case "23503":
+      return what === "lançamento"
+        ? "A conta ou a categoria escolhida não existe mais. Recarregue a página."
+        : `Essa ${what} tem lançamentos. Arquive em vez de excluir.`;
+    case "23514":
+      return error.message.includes("outro tipo")
+        ? "A categoria escolhida é de outro tipo de lançamento."
+        : "Algum valor está fora do permitido. Confira os campos.";
+    default:
+      return "Não foi possível salvar agora. Tente de novo.";
+  }
+}
+
+function idFrom(formData: FormData): string | null {
+  const parsed = idSchema.safeParse({ id: formData.get("id") });
+  return parsed.success ? parsed.data.id : null;
+}
+
+// ---------------------------------------------------------------------------
+// Contas
+// ---------------------------------------------------------------------------
+const ACCOUNT_FIELDS = ["name", "type", "openingBalance", "color"];
+
+export async function saveAccount(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const values = textFields(formData, ACCOUNT_FIELDS);
+  const id = formData.get("id") ? idFrom(formData) : null;
+  if (formData.get("id") && !id) return { status: "error", message: "Conta não encontrada.", values };
+
+  const parsed = accountSchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+
+  const row = {
+    name: parsed.data.name,
+    type: parsed.data.type,
+    opening_balance_cents: parsed.data.openingBalance,
+    color: parsed.data.color,
+  };
+  const supabase = await createClient();
+  const { data, error } = id
+    ? await supabase.from("accounts").update(row).eq("id", id).select("id").maybeSingle()
+    : await supabase.from("accounts").insert(row).select("id").single();
+
+  if (error) {
+    const fieldErrors = error.code === "23505" ? { name: [dbMessage(error, "conta")] } : undefined;
+    return { status: "error", message: fieldErrors ? undefined : dbMessage(error, "conta"), fieldErrors, values };
+  }
+  if (!data) return { status: "error", message: "Conta não encontrada.", values };
+
+  refresh();
+  redirect("/financas/contas");
+}
+
+export async function setAccountArchived(formData: FormData) {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return;
+  const archive = formData.get("archive") === "1";
+  const supabase = await createClient();
+  await supabase.from("accounts").update({ archived_at: archive ? new Date().toISOString() : null }).eq("id", id);
+  refresh();
+  redirect("/financas/contas");
+}
+
+export async function deleteAccount(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return { status: "error", message: "Conta não encontrada." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounts").delete().eq("id", id);
+  if (error) return { status: "error", message: dbMessage(error, "conta") };
+  refresh();
+  redirect("/financas/contas");
+}
+
+// ---------------------------------------------------------------------------
+// Categorias
+// ---------------------------------------------------------------------------
+const CATEGORY_FIELDS = ["kind", "name", "color"];
+
+export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const values = textFields(formData, CATEGORY_FIELDS);
+  const id = formData.get("id") ? idFrom(formData) : null;
+  if (formData.get("id") && !id) return { status: "error", message: "Categoria não encontrada.", values };
+
+  const parsed = categorySchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+
+  const supabase = await createClient();
+  // O tipo (receita/despesa) não muda depois de criada: lançamentos dependem dele.
+  const { data, error } = id
+    ? await supabase
+        .from("categories")
+        .update({ name: parsed.data.name, color: parsed.data.color })
+        .eq("id", id)
+        .select("id")
+        .maybeSingle()
+    : await supabase.from("categories").insert(parsed.data).select("id").single();
+
+  if (error) {
+    const fieldErrors = error.code === "23505" ? { name: [dbMessage(error, "categoria")] } : undefined;
+    return { status: "error", message: fieldErrors ? undefined : dbMessage(error, "categoria"), fieldErrors, values };
+  }
+  if (!data) return { status: "error", message: "Categoria não encontrada.", values };
+
+  refresh();
+  if (id) redirect("/financas/categorias");
+  // Criação rápida na própria lista: limpa o nome e continua na página.
+  return {
+    status: "success",
+    message: `Categoria “${parsed.data.name}” criada.`,
+    values: { kind: values.kind, name: "", color: values.color },
+    nonce: crypto.randomUUID(),
+  };
+}
+
+export async function setCategoryArchived(formData: FormData) {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return;
+  const archive = formData.get("archive") === "1";
+  const supabase = await createClient();
+  await supabase.from("categories").update({ archived_at: archive ? new Date().toISOString() : null }).eq("id", id);
+  refresh();
+  redirect("/financas/categorias");
+}
+
+export async function deleteCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return { status: "error", message: "Categoria não encontrada." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("categories").delete().eq("id", id);
+  if (error) return { status: "error", message: dbMessage(error, "categoria") };
+  refresh();
+  redirect("/financas/categorias");
+}
+
+/** Adiciona as categorias sugeridas que a pessoa ainda não tem (pelo nome). */
+export async function addSuggestedCategories() {
+  await requireUser();
+  const supabase = await createClient();
+  const { data: existing } = await supabase.from("categories").select("kind, name").is("archived_at", null);
+  const have = new Set((existing ?? []).map((c) => `${c.kind}:${c.name.trim().toLowerCase()}`));
+  const missing = SUGGESTED_CATEGORIES.filter((c) => !have.has(`${c.kind}:${c.name.toLowerCase()}`));
+  if (missing.length) await supabase.from("categories").insert(missing);
+  refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Lançamentos
+// ---------------------------------------------------------------------------
+const TRANSACTION_FIELDS = ["kind", "amount", "description", "occurredOn", "accountId", "toAccountId", "categoryId", "pending"];
+
+export async function saveTransaction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const values = textFields(formData, TRANSACTION_FIELDS);
+  const id = formData.get("id") ? idFrom(formData) : null;
+  if (formData.get("id") && !id) return { status: "error", message: "Lançamento não encontrado.", values };
+
+  const parsed = transactionSchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+
+  const supabase = await createClient();
+  const { data, error } = id
+    ? await supabase.from("transactions").update(parsed.data).eq("id", id).select("id").maybeSingle()
+    : await supabase.from("transactions").insert(parsed.data).select("id").single();
+
+  if (error) return { status: "error", message: dbMessage(error, "lançamento"), values };
+  if (!data) return { status: "error", message: "Lançamento não encontrado.", values };
+
+  refresh();
+  const month = parsed.data.occurred_on.slice(0, 7);
+  if (formData.get("another") === "1") {
+    // "Salvar e lançar outro": mantém tipo, conta e data; limpa o resto.
+    return {
+      status: "success",
+      message: "Lançamento salvo. Pode lançar o próximo.",
+      values: { kind: values.kind, accountId: values.accountId, occurredOn: values.occurredOn, toAccountId: values.toAccountId, amount: "", description: "", categoryId: "", pending: "" },
+      nonce: crypto.randomUUID(),
+    };
+  }
+  redirect(`/financas/lancamentos?mes=${month}`);
+}
+
+export async function deleteTransaction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return { status: "error", message: "Lançamento não encontrado." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("transactions").delete().eq("id", id).select("occurred_on").maybeSingle();
+  if (error) return { status: "error", message: "Não foi possível excluir agora. Tente de novo." };
+  refresh();
+  redirect(`/financas/lancamentos${data ? `?mes=${data.occurred_on.slice(0, 7)}` : ""}`);
+}
+
+/** Marca um lançamento previsto como pago/recebido (ou volta a previsto). */
+export async function setTransactionPaid(formData: FormData) {
+  await requireUser();
+  const id = idFrom(formData);
+  if (!id) return;
+  const paid = formData.get("paid") === "1";
+  const supabase = await createClient();
+  await supabase.from("transactions").update({ status: paid ? "paid" : "pending" }).eq("id", id);
+  refresh();
+}

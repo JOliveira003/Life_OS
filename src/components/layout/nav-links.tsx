@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Settings } from "lucide-react";
+import { House, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 // Só entram aqui módulos que já funcionam. Cada fase adiciona o seu.
 export const NAV_ITEMS = [
   { href: "/inicio", label: "Início", Icon: House },
+  { href: "/financas", label: "Finanças", Icon: Wallet },
   { href: "/configuracoes", label: "Configurações", Icon: Settings },
 ] as const;
 
@@ -17,7 +18,15 @@ function useIsActive() {
 }
 
 export function SidebarNav() {
-  const isActive = useIsActive();
+  return <SidebarNavView isActive={useIsActive()} />;
+}
+
+/** Mesma navegação sem destaque: aparece na hora, antes de o endereço ser conhecido. */
+export function SidebarNavFallback() {
+  return <SidebarNavView isActive={() => false} />;
+}
+
+function SidebarNavView({ isActive }: { isActive: (href: string) => boolean }) {
   return (
     <nav aria-label="Principal" className="space-y-0.5">
       {NAV_ITEMS.map(({ href, label, Icon }) => {
@@ -42,7 +51,14 @@ export function SidebarNav() {
 }
 
 export function BottomNav() {
-  const isActive = useIsActive();
+  return <BottomNavView isActive={useIsActive()} />;
+}
+
+export function BottomNavFallback() {
+  return <BottomNavView isActive={() => false} />;
+}
+
+function BottomNavView({ isActive }: { isActive: (href: string) => boolean }) {
   return (
     <nav
       aria-label="Principal"

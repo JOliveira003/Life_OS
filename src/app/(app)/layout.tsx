@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
-import { BottomNav, SidebarNav } from "@/components/layout/nav-links";
+import { BottomNav, BottomNavFallback, SidebarNav, SidebarNavFallback } from "@/components/layout/nav-links";
 import { UserMenu, UserMenuSkeleton } from "@/components/layout/user-menu";
 
 /**
@@ -16,7 +16,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Logo />
         </Link>
         <div className="flex-1">
-          <SidebarNav />
+          <Suspense fallback={<SidebarNavFallback />}>
+            <SidebarNav />
+          </Suspense>
         </div>
         <div className="px-1">
           <Suspense fallback={<UserMenuSkeleton />}>
@@ -36,7 +38,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <BottomNav />
+      <Suspense fallback={<BottomNavFallback />}>
+        <BottomNav />
+      </Suspense>
     </div>
   );
 }

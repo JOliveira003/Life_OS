@@ -51,7 +51,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/inicio">["sea
         </p>
         <ol className="mt-5 grid gap-3 sm:grid-cols-2">
           <Step Icon={CircleCheck} done title="Conta e perfil" text="Login seguro, fuso horário e tema." />
-          <Step Icon={Wallet} title="Finanças" text="Contas, lançamentos, orçamento e resumo do mês." />
+          <Step Icon={Wallet} done title="Finanças" text="Contas, categorias, lançamentos e saldos. Orçamento e gráficos chegam em seguida." />
           <Step Icon={CalendarDays} title="Agenda, tarefas e rotina" text="Calendário com recorrência, listas e hábitos do dia." />
           <Step Icon={Target} title="Metas" text="Objetivos com prazo, aportes e quanto falta." />
         </ol>

@@ -30,5 +30,5 @@ export const requireProfile = cache(async (): Promise<Profile> => {
   if (error || !data) {
     throw new Error("Não foi possível carregar seu perfil. Tente novamente em instantes.");
   }
-  return data;
+  return data as Profile;
 });

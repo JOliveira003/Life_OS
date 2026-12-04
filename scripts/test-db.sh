@@ -25,15 +25,23 @@ trap cleanup EXIT
 "${AS[@]}" "$PG_BIN/initdb" -D "$TMP/data" -U postgres -A trust >/dev/null
 "${AS[@]}" "$PG_BIN/pg_ctl" -D "$TMP/data" -o "-p $PORT -k $TMP -c listen_addresses=''" -l "$TMP/log" -w start >/dev/null
 
-PSQL=("$PG_BIN/psql" -h "$TMP" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
+PSQL=("$PG_BIN/psql" -h "$TMP" -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -X)
 
-"${PSQL[@]}" -f "$ROOT/tests/db/local-shim.sql"
+# Monta um banco-modelo com o ambiente simulado + migrações…
+"${PSQL[@]}" -d postgres -c "create database modelo"
+"${PSQL[@]}" -d modelo -f "$ROOT/tests/db/local-shim.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   echo "migração: $(basename "$f")"
-  "${PSQL[@]}" -f "$f"
+  "${PSQL[@]}" -d modelo -f "$f"
 done
+
+# …e roda cada teste numa cópia limpa dele.
+i=0
 for f in "$ROOT"/tests/db/*.test.sql; do
+  i=$((i + 1))
   echo "teste: $(basename "$f")"
-  "${PSQL[@]}" -t -f "$f"
+  "${PSQL[@]}" -d postgres -c "create database t$i template modelo"
+  "${PSQL[@]}" -d "t$i" -t -f "$f" > "$TMP/out" 2>&1 || { cat "$TMP/out"; exit 1; }
+  grep -E ': ok' "$TMP/out" || true
 done
 echo "banco: todos os testes passaram"
