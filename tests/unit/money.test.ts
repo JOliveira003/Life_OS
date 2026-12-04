@@ -106,3 +106,30 @@ describe("resumo do mês", () => {
     ]);
   });
 });
+
+import { budgetStatus, monthlySeries } from "@/lib/domain/finance";
+
+describe("orçamento", () => {
+  it("classifica pelo percentual usado", () => {
+    expect(budgetStatus(50000, 100000)).toMatchObject({ percent: 50, level: "ok", remainingCents: 50000 });
+    expect(budgetStatus(80000, 100000).level).toBe("warning");
+    expect(budgetStatus(100000, 100000).level).toBe("warning");
+    expect(budgetStatus(100001, 100000)).toMatchObject({ level: "over", remainingCents: -1 });
+  });
+});
+
+describe("série mensal", () => {
+  it("soma só pagos, ignora transferências e meses fora da janela", () => {
+    const s = monthlySeries(["2026-11", "2026-12"], [
+      { kind: "income", status: "paid", amount_cents: 1000, occurred_on: "2026-11-05" },
+      { kind: "expense", status: "paid", amount_cents: 300, occurred_on: "2026-12-01" },
+      { kind: "expense", status: "pending", amount_cents: 999, occurred_on: "2026-12-02" },
+      { kind: "transfer", status: "paid", amount_cents: 777, occurred_on: "2026-12-03" },
+      { kind: "income", status: "paid", amount_cents: 5, occurred_on: "2026-10-31" },
+    ]);
+    expect(s).toEqual([
+      { month: "2026-11", incomeCents: 1000, expenseCents: 0 },
+      { month: "2026-12", incomeCents: 0, expenseCents: 300 },
+    ]);
+  });
+});

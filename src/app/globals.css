@@ -23,6 +23,7 @@
   --accent-soft: #e3f2ea;
   --negative: #b4493b;
   --negative-soft: #f8e9e6;
+  --warning: #a8611a;
   --info: #3a5ba0;
   --focus: #0f7b52;
   color-scheme: light;
@@ -42,6 +43,7 @@
     --accent-soft: #173326;
     --negative: #f07a6a;
     --negative-soft: #3a211d;
+    --warning: #e3a45c;
     --info: #8aa8e8;
     --focus: #3ccb8a;
     color-scheme: dark;
@@ -61,6 +63,7 @@
   --accent-soft: #173326;
   --negative: #f07a6a;
   --negative-soft: #3a211d;
+  --warning: #e3a45c;
   --info: #8aa8e8;
   --focus: #3ccb8a;
   color-scheme: dark;
@@ -79,6 +82,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-negative: var(--negative);
   --color-negative-soft: var(--negative-soft);
+  --color-warning: var(--warning);
   --color-info: var(--info);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;

@@ -44,6 +44,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      budgets: {
+        Row: {
+          category_id: string;
+          created_at: string;
+          id: string;
+          limit_cents: number;
+          month: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category_id: string;
+          created_at?: string;
+          id?: string;
+          limit_cents: number;
+          month: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category_id?: string;
+          created_at?: string;
+          id?: string;
+          limit_cents?: number;
+          month?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "budgets_category_id_user_id_fkey";
+            columns: ["category_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       categories: {
         Row: {
           archived_at: string | null;
@@ -212,6 +250,7 @@ export type TransactionStatus = "paid" | "pending";
 
 export type Profile = Omit<Tables<"profiles">, "theme"> & { theme: ThemePreference };
 export type Account = Omit<Tables<"accounts">, "type"> & { type: AccountType };
+export type Budget = Tables<"budgets">;
 export type Category = Omit<Tables<"categories">, "kind"> & { kind: CategoryKind };
 export type Transaction = Omit<Tables<"transactions">, "kind" | "status"> & {
   kind: TransactionKind;

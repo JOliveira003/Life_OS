@@ -3,16 +3,17 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { requireProfile } from "@/features/auth/session";
-import { listAccounts, listCategories, listRecentTransactions, listTransactionsOfMonth } from "@/features/finance/queries";
+import { listAccounts, listBudgets, listCategories, listRecentTransactions, listTransactionsForChart, listTransactionsOfMonth } from "@/features/finance/queries";
+import { MonthlyChart } from "@/features/finance/components/monthly-chart";
 import { Amount, Balance } from "@/features/finance/components/amount";
 import { TransactionList } from "@/features/finance/components/transaction-list";
 import { accountTypeLabel } from "@/features/finance/constants";
 import { buttonClass } from "@/components/ui/button-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/page-skeleton";
-import { summarize } from "@/lib/domain/finance";
+import { budgetStatus, monthlySeries, summarize } from "@/lib/domain/finance";
 import { formatBRL } from "@/lib/domain/money";
-import { currentMonth, monthLabel } from "@/lib/domain/month";
+import { currentMonth, monthLabel, shiftMonth } from "@/lib/domain/month";
 
 export const metadata: Metadata = { title: "Finanças" };
 
@@ -27,11 +28,14 @@ export default function FinanceOverviewPage() {
 async function Overview() {
   const profile = await requireProfile();
   const month = currentMonth(profile.timezone);
-  const [accounts, categories, monthTx, recent] = await Promise.all([
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
+  const [accounts, categories, monthTx, recent, budgets, history] = await Promise.all([
     listAccounts(),
     listCategories(),
     listTransactionsOfMonth(month),
     listRecentTransactions(8),
+    listBudgets(month),
+    listTransactionsForChart(months[0]!, month),
   ]);
 
   const active = accounts.filter((a) => !a.archived_at);
@@ -52,6 +56,11 @@ async function Overview() {
   const accountsById = new Map(accounts.map((a) => [a.id, a]));
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const topCategories = s.byCategory.slice(0, 5);
+  const spentBy = new Map(s.byCategory.map((c) => [c.categoryId, c.expenseCents]));
+  const budgetAlerts = budgets
+    .map((b) => ({ b, st: budgetStatus(spentBy.get(b.category_id) ?? 0, b.limit_cents) }))
+    .filter(({ st }) => st.level !== "ok")
+    .sort((x, y) => y.st.ratio - x.st.ratio);
 
   return (
     <div className="space-y-8">
@@ -81,6 +90,27 @@ async function Overview() {
           note={s.pendingExpenseCents ? `+ ${formatBRL(s.pendingExpenseCents)} a pagar` : undefined} />
         <Stat label="Resultado do mês" value={<Balance cents={result} />} note={result >= 0 ? "Entrou mais do que saiu" : "Saiu mais do que entrou"} />
       </section>
+
+      {budgetAlerts.length > 0 && (
+        <section aria-labelledby="alertas" className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <h2 id="alertas" className="text-sm font-semibold">Atenção ao orçamento</h2>
+            <Link href="/financas/orcamento" className="text-sm text-muted hover:text-ink">Ver orçamento</Link>
+          </div>
+          <ul className="mt-2 space-y-1 text-sm">
+            {budgetAlerts.map(({ b, st }) => (
+              <li key={b.id} className={st.level === "over" ? "text-negative" : "text-warning"}>
+                {categoriesById.get(b.category_id)?.name ?? "Categoria"}:{" "}
+                {st.level === "over"
+                  ? `passou ${formatBRL(-st.remainingCents)} do limite`
+                  : `${st.percent}% usado, restam ${formatBRL(st.remainingCents)}`}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <MonthlyChart points={monthlySeries(months, history)} currentMonth={month} />
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <section aria-labelledby="recentes" className="min-w-0 space-y-3">

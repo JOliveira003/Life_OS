@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 const TABS = [
   { href: "/financas", label: "Visão geral", exact: true },
   { href: "/financas/lancamentos", label: "Lançamentos" },
+  { href: "/financas/orcamento", label: "Orçamento" },
   { href: "/financas/contas", label: "Contas" },
   { href: "/financas/categorias", label: "Categorias" },
 ];

@@ -29,3 +29,35 @@ export function summarize(transactions: Pick<Transaction, "kind" | "status" | "a
     .sort((a, b) => b.expenseCents - a.expenseCents);
   return s;
 }
+
+export type BudgetLevel = "ok" | "warning" | "over";
+
+/** Situação de um orçamento: alerta a partir de 80%, estourado acima de 100%. */
+export function budgetStatus(spentCents: number, limitCents: number) {
+  const ratio = limitCents > 0 ? spentCents / limitCents : 0;
+  const level: BudgetLevel = ratio > 1 ? "over" : ratio >= 0.8 ? "warning" : "ok";
+  return {
+    ratio,
+    percent: Math.round(ratio * 100),
+    remainingCents: limitCents - spentCents,
+    level,
+  };
+}
+
+export type MonthPoint = { month: string; incomeCents: number; expenseCents: number };
+
+/** Receitas e despesas pagas por mês, na ordem dos meses pedidos (meses vazios = 0). */
+export function monthlySeries(
+  months: string[],
+  transactions: Pick<Transaction, "kind" | "status" | "amount_cents" | "occurred_on">[],
+): MonthPoint[] {
+  const points = new Map(months.map((m) => [m, { month: m, incomeCents: 0, expenseCents: 0 }]));
+  for (const t of transactions) {
+    if (t.status !== "paid" || t.kind === "transfer") continue;
+    const p = points.get(t.occurred_on.slice(0, 7));
+    if (!p) continue;
+    if (t.kind === "income") p.incomeCents += t.amount_cents;
+    else p.expenseCents += t.amount_cents;
+  }
+  return months.map((m) => points.get(m)!);
+}

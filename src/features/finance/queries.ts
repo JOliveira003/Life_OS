@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/features/auth/session";
 import { monthRange } from "@/lib/domain/month";
-import type { Account, Category, Transaction } from "@/types/database";
+import type { Account, Budget, Category, Transaction } from "@/types/database";
 
 // Todas as consultas passam por requireUser (sessão válida) e pela RLS do banco,
 // que garante que só os dados do próprio usuário voltam.
@@ -120,4 +120,25 @@ export async function countTransactionsUsing(field: "account" | "category", id: 
       : await query.eq("category_id", id);
   if (error) fail("o uso do registro", error);
   return count ?? 0;
+}
+
+export async function listBudgets(month: string): Promise<Budget[]> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("budgets").select("*").eq("month", `${month}-01`);
+  if (error) fail("o orçamento", error);
+  return data;
+}
+
+/** Lançamentos de um intervalo de meses [fromMonth, toMonth], só as colunas dos gráficos. */
+export async function listTransactionsForChart(fromMonth: string, toMonth: string) {
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("kind, status, amount_cents, occurred_on")
+    .gte("occurred_on", monthRange(fromMonth).from)
+    .lt("occurred_on", monthRange(toMonth).to);
+  if (error) fail("o histórico", error);
+  return data as Pick<Transaction, "kind" | "status" | "amount_cents" | "occurred_on">[];
 }

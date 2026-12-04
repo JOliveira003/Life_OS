@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/features/auth/session";
 import { fieldErrorsOf, textFields, type FormState } from "@/lib/forms";
-import { accountSchema, categorySchema, idSchema, transactionSchema } from "./schemas";
+import { accountSchema, budgetSchema, categorySchema, idSchema, transactionSchema } from "./schemas";
+import { isMonth, shiftMonth } from "@/lib/domain/month";
 import { SUGGESTED_CATEGORIES } from "./constants";
 
 type DbError = { code?: string; message: string } | null;
@@ -228,4 +229,53 @@ export async function setTransactionPaid(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("transactions").update({ status: paid ? "paid" : "pending" }).eq("id", id);
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Orçamento
+// ---------------------------------------------------------------------------
+export async function setBudget(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const values = textFields(formData, ["categoryId", "month", "limit"]);
+  const parsed = budgetSchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+
+  const { categoryId, month, limit } = parsed.data;
+  const supabase = await createClient();
+  const { error } =
+    limit === null
+      ? await supabase.from("budgets").delete().eq("category_id", categoryId).eq("month", `${month}-01`)
+      : await supabase
+          .from("budgets")
+          .upsert(
+            { category_id: categoryId, month: `${month}-01`, limit_cents: limit },
+            { onConflict: "user_id,category_id,month" },
+          );
+  if (error) {
+    return {
+      status: "error",
+      message: error.code === "23514" ? "Orçamento só vale para categorias de despesa." : "Não foi possível salvar agora.",
+      values,
+    };
+  }
+  revalidatePath("/financas", "layout");
+  return { status: "success", message: limit === null ? "Removido" : "Salvo", values, nonce: crypto.randomUUID() };
+}
+
+/** Copia os limites do mês anterior para as categorias que ainda não têm limite neste mês. */
+export async function copyPreviousBudgets(formData: FormData) {
+  await requireUser();
+  const month = formData.get("month");
+  if (!isMonth(month)) return;
+  const supabase = await createClient();
+  const [{ data: previous }, { data: current }] = await Promise.all([
+    supabase.from("budgets").select("category_id, limit_cents").eq("month", `${shiftMonth(month, -1)}-01`),
+    supabase.from("budgets").select("category_id").eq("month", `${month}-01`),
+  ]);
+  const have = new Set((current ?? []).map((b) => b.category_id));
+  const rows = (previous ?? [])
+    .filter((b) => !have.has(b.category_id))
+    .map((b) => ({ category_id: b.category_id, limit_cents: b.limit_cents, month: `${month}-01` }));
+  if (rows.length) await supabase.from("budgets").insert(rows);
+  revalidatePath("/financas", "layout");
 }

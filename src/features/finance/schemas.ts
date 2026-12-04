@@ -77,3 +77,17 @@ export const transactionSchema = z
   }));
 
 export type TransactionInput = z.output<typeof transactionSchema>;
+
+export const budgetSchema = z.object({
+  categoryId: uuid,
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido."),
+  limit: z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null; // vazio = remover o orçamento
+    const cents = parseMoneyInput(v);
+    if (cents === null || cents <= 0) {
+      ctx.addIssue({ code: "custom", message: "Informe um valor maior que zero, ou deixe vazio." });
+      return z.NEVER;
+    }
+    return cents;
+  }),
+});
