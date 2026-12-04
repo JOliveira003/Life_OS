@@ -44,7 +44,7 @@ function idFrom(formData: FormData): string | null {
 // ---------------------------------------------------------------------------
 // Contas
 // ---------------------------------------------------------------------------
-const ACCOUNT_FIELDS = ["name", "type", "openingBalance", "color"];
+const ACCOUNT_FIELDS = ["name", "type", "openingBalance", "color", "creditLimit", "closingDay", "dueDay"];
 
 export async function saveAccount(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
@@ -55,11 +55,16 @@ export async function saveAccount(_prev: FormState, formData: FormData): Promise
   const parsed = accountSchema.safeParse(values);
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
 
+  const isCard = parsed.data.type === "credit_card";
   const row = {
     name: parsed.data.name,
     type: parsed.data.type,
-    opening_balance_cents: parsed.data.openingBalance,
+    // No cartão, a pessoa informa quanto DEVE (positivo); guardamos como saldo negativo.
+    opening_balance_cents: isCard ? -parsed.data.openingBalance : parsed.data.openingBalance,
     color: parsed.data.color,
+    credit_limit_cents: isCard ? parsed.data.creditLimit : null,
+    closing_day: isCard ? parsed.data.closingDay : null,
+    due_day: isCard ? parsed.data.dueDay : null,
   };
   const supabase = await createClient();
   const { data, error } = id

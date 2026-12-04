@@ -149,4 +149,39 @@ begin
   assert not exists (select 1 from public.accounts where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'contas sobraram';
 end $$;
 
+
+
+-- Cartões de crédito: campos próprios e dívida pelo saldo.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', true);
+do $$
+declare banco uuid; cartao uuid; mercado uuid; deve bigint;
+begin
+  insert into public.accounts (name, type, opening_balance_cents) values ('Banco', 'checking', 300000) returning id into banco;
+  -- Já devia R$ 500 no cartão ao cadastrar.
+  insert into public.accounts (name, type, opening_balance_cents, credit_limit_cents, closing_day, due_day)
+    values ('Nubank', 'credit_card', -50000, 500000, 3, 10) returning id into cartao;
+  insert into public.categories (kind, name) values ('expense', 'Mercado 2') returning id into mercado;
+  insert into public.transactions (kind, amount_cents, occurred_on, account_id, category_id, description)
+    values ('expense', 20000, '2026-12-05', cartao, mercado, 'Compra no cartão');
+  insert into public.transactions (kind, amount_cents, occurred_on, account_id, to_account_id, description)
+    values ('transfer', 50000, '2026-12-10', banco, cartao, 'Pagamento de fatura');
+
+  select -balance_cents into deve from public.account_balances where account_id = cartao;
+  assert deve = 20000, format('dívida do cartão errada: %s', deve);
+  assert (select balance_cents from public.account_balances where account_id = banco) = 250000, 'pagamento não saiu do banco';
+
+  begin
+    insert into public.accounts (name, type, credit_limit_cents) values ('Conta com limite', 'checking', 1000);
+    raise exception 'FALHOU: limite em conta que não é cartão';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.accounts set closing_day = 40 where id = cartao;
+    raise exception 'FALHOU: dia de fechamento inválido';
+  exception when check_violation then null;
+  end;
+end $$;
+commit;
 select 'finance_rls: ok' as resultado;

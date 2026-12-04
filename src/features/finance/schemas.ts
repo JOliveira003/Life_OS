@@ -26,6 +26,31 @@ export const accountSchema = z.object({
       return cents;
     }),
   color,
+  // Só para cartões:
+  creditLimit: z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null;
+    const cents = parseMoneyInput(v);
+    if (cents === null || cents <= 0) {
+      ctx.addIssue({ code: "custom", message: "Limite inválido. Ex.: 5.000,00" });
+      return z.NEVER;
+    }
+    return cents;
+  }),
+  closingDay: z
+    .string()
+    .transform((v) => (v.trim() === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 31), "Dia entre 1 e 31."),
+  dueDay: z
+    .string()
+    .transform((v) => (v.trim() === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 31), "Dia entre 1 e 31."),
+}).superRefine((v, ctx) => {
+  if (v.type === "credit_card" && (v.closingDay === null) !== (v.dueDay === null)) {
+    ctx.addIssue({ code: "custom", path: [v.closingDay === null ? "closingDay" : "dueDay"], message: "Informe os dois dias (fechamento e vencimento) ou nenhum." });
+  }
+  if (v.type === "credit_card" && v.openingBalance < 0) {
+    ctx.addIssue({ code: "custom", path: ["openingBalance"], message: "Informe quanto você deve como valor positivo. Ex.: 850,00" });
+  }
 });
 
 export const categorySchema = z.object({

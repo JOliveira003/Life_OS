@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { requireProfile } from "@/features/auth/session";
 import { listAccounts, listBudgets, listCategories, listRecentTransactions, listTransactionsForChart, listTransactionsOfMonth } from "@/features/finance/queries";
 import { MonthlyChart } from "@/features/finance/components/monthly-chart";
+import { CardsPanel } from "@/features/finance/components/cards-panel";
+import { cardSummaries } from "@/features/finance/cards";
 import { Amount, Balance } from "@/features/finance/components/amount";
 import { TransactionList } from "@/features/finance/components/transaction-list";
 import { accountTypeLabel } from "@/features/finance/constants";
@@ -13,7 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/page-skeleton";
 import { budgetStatus, monthlySeries, summarize } from "@/lib/domain/finance";
 import { formatBRL } from "@/lib/domain/money";
-import { currentMonth, monthLabel, shiftMonth } from "@/lib/domain/month";
+import { currentMonth, monthLabel, shiftMonth, todayIn } from "@/lib/domain/month";
 
 export const metadata: Metadata = { title: "Finanças" };
 
@@ -43,14 +45,18 @@ async function Overview() {
     return (
       <EmptyState
         title="Comece cadastrando uma conta"
-        text="Pode ser sua conta do banco, a carteira ou um cartão. Com ela, seus lançamentos já atualizam o saldo."
+        text="Pode ser sua conta do banco ou a carteira. Cartões de crédito também ficam em Contas, com quanto você deve em cada um."
         action={{ href: "/financas/contas/nova", label: "Cadastrar conta" }}
       />
     );
   }
 
-  const total = active.reduce((sum, a) => sum + a.balance_cents, 0);
-  const projected = active.reduce((sum, a) => sum + a.projected_balance_cents, 0);
+  // Saldo = só o dinheiro nas contas. Cartões (dívida) ficam no quadro próprio.
+  const moneyAccounts = active.filter((a) => a.type !== "credit_card");
+  const total = moneyAccounts.reduce((sum, a) => sum + a.balance_cents, 0);
+  const projected = moneyAccounts.reduce((sum, a) => sum + a.projected_balance_cents, 0);
+  const cards = await cardSummaries(accounts, todayIn(profile.timezone));
+  const owedOnCards = cards.reduce((sum, c) => sum + c.summary.owedCents, 0);
   const s = summarize(monthTx);
   const result = s.incomeCents - s.expenseCents;
   const accountsById = new Map(accounts.map((a) => [a.id, a]));
@@ -66,13 +72,18 @@ async function Overview() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">Saldo total</p>
+          <p className="text-sm text-muted">Saldo nas contas</p>
           <p className="mt-1 text-4xl font-semibold tracking-tight">
             <Balance cents={total} />
           </p>
           {projected !== total && (
             <p className="mt-1 text-sm text-muted">
               Previsto com lançamentos pendentes: <Balance cents={projected} className="font-medium text-ink" />
+            </p>
+          )}
+          {owedOnCards > 0 && (
+            <p className="mt-1 text-sm text-muted">
+              Descontando o que deve nos cartões: <Balance cents={total - owedOnCards} className="font-medium text-ink" />
             </p>
           )}
         </div>
@@ -90,6 +101,8 @@ async function Overview() {
           note={s.pendingExpenseCents ? `+ ${formatBRL(s.pendingExpenseCents)} a pagar` : undefined} />
         <Stat label="Resultado do mês" value={<Balance cents={result} />} note={result >= 0 ? "Entrou mais do que saiu" : "Saiu mais do que entrou"} />
       </section>
+
+      <CardsPanel cards={cards} />
 
       {budgetAlerts.length > 0 && (
         <section aria-labelledby="alertas" className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
@@ -135,8 +148,9 @@ async function Overview() {
               <h2 id="contas" className="text-base font-semibold">Contas</h2>
               <Link href="/financas/contas" className="text-sm text-muted hover:text-ink">Gerenciar</Link>
             </div>
-            <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
-              {active.map((a) => (
+            {moneyAccounts.length === 0 && <p className="text-sm text-muted">Nenhuma conta de dinheiro ainda.</p>}
+            <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface empty:hidden">
+              {moneyAccounts.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 px-4 py-3">
                   <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: a.color }} />
                   <div className="min-w-0 flex-1">

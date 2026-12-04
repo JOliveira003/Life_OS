@@ -15,6 +15,10 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
   (com sugestões prontas), lançamentos de receita, despesa e transferência, previstos
   (contas a pagar/receber), filtro por mês e por conta, saldo por conta calculado pelo banco,
   resumo do mês e gastos por categoria
+- **Cartões de crédito:** limite, dia de fechamento e de vencimento; quanto deve em cada
+  cartão, fatura fechada (a pagar, paga ou vencida) e fatura aberta, limite disponível;
+  compras no cartão contam no orçamento mas não mexem no saldo; "Pagar fatura" lança a
+  transferência da conta para o cartão; o saldo da Visão geral soma só as contas
 - **Orçamento:** limite mensal por categoria de despesa, alerta a partir de 80%, aviso de
   estouro, cópia dos limites do mês anterior; gráfico de receitas x despesas dos últimos 6 meses
 - **Tarefas:** listas com cor, prioridade, prazo, anotações, subtarefas (um nível), visões

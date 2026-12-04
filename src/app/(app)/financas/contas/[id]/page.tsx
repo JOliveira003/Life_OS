@@ -9,7 +9,7 @@ import { Balance } from "@/features/finance/components/amount";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { FormSkeleton } from "@/components/ui/skeleton";
-import { centsToInput } from "@/lib/domain/money";
+import { centsToInput, formatBRL } from "@/lib/domain/money";
 
 export const metadata: Metadata = { title: "Editar conta" };
 
@@ -34,7 +34,15 @@ async function EditAccount({ params }: { params: PageProps<"/financas/contas/[id
         <div>
           <h2 className="text-lg font-semibold">{account.name}</h2>
           <p className="text-sm text-muted">
-            Saldo atual <Balance cents={account.balance_cents} className="font-medium text-ink" /> ·{" "}
+            {account.type === "credit_card" ? (
+              <>
+                Deve agora <span className="tabular font-medium text-ink">{formatBRL(Math.max(0, -account.balance_cents))}</span> ·{" "}
+              </>
+            ) : (
+              <>
+                Saldo atual <Balance cents={account.balance_cents} className="font-medium text-ink" /> ·{" "}
+              </>
+            )}
             <Link href={`/financas/lancamentos?conta=${account.id}`} className="underline underline-offset-4 hover:text-ink">
               {used} {used === 1 ? "lançamento" : "lançamentos"}
             </Link>
@@ -48,8 +56,16 @@ async function EditAccount({ params }: { params: PageProps<"/financas/contas/[id
             id: account.id,
             name: account.name,
             type: account.type,
-            openingBalance: centsToInput(account.opening_balance_cents),
+            openingBalance:
+              account.type === "credit_card"
+                ? account.opening_balance_cents === 0
+                  ? ""
+                  : centsToInput(-account.opening_balance_cents)
+                : centsToInput(account.opening_balance_cents),
             color: account.color,
+            creditLimit: account.credit_limit_cents ? centsToInput(account.credit_limit_cents) : "",
+            closingDay: account.closing_day ? String(account.closing_day) : "",
+            dueDay: account.due_day ? String(account.due_day) : "",
           }}
         />
       </div>

@@ -11,8 +11,11 @@ export type Database = {
       accounts: {
         Row: {
           archived_at: string | null;
+          closing_day: number | null;
           color: string;
           created_at: string;
+          credit_limit_cents: number | null;
+          due_day: number | null;
           id: string;
           name: string;
           opening_balance_cents: number;
@@ -22,8 +25,11 @@ export type Database = {
         };
         Insert: {
           archived_at?: string | null;
+          closing_day?: number | null;
           color?: string;
           created_at?: string;
+          credit_limit_cents?: number | null;
+          due_day?: number | null;
           id?: string;
           name: string;
           opening_balance_cents?: number;
@@ -33,8 +39,11 @@ export type Database = {
         };
         Update: {
           archived_at?: string | null;
+          closing_day?: number | null;
           color?: string;
           created_at?: string;
+          credit_limit_cents?: number | null;
+          due_day?: number | null;
           id?: string;
           name?: string;
           opening_balance_cents?: number;

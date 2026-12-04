@@ -43,15 +43,22 @@ async function NewTransaction({ searchParams }: { searchParams: PageProps<"/fina
     );
   }
   const kind = KINDS.includes(params.tipo as TransactionKind) ? (params.tipo as TransactionKind) : "expense";
+  // Atalhos: "Pagar fatura" (para=cartão) e "Lançar compra" (de=cartão).
+  const pick = (v: unknown) => (typeof v === "string" && active.some((a) => a.id === v) ? v : null);
+  const from = pick(params.de);
+  const to = pick(params.para);
+  const firstMoneyAccount = active.find((a) => a.type !== "credit_card" && a.id !== to) ?? active.find((a) => a.id !== to) ?? active[0]!;
+  const amount = typeof params.valor === "string" && /^[\d.,]{1,20}$/.test(params.valor) ? params.valor : "";
+  const description = typeof params.descricao === "string" ? params.descricao.slice(0, 140) : "";
   return (
     <TransactionForm
       defaults={{
         kind,
-        amount: "",
-        description: "",
+        amount,
+        description,
         occurredOn: todayIn(profile.timezone),
-        accountId: active[0]!.id,
-        toAccountId: "",
+        accountId: from ?? firstMoneyAccount.id,
+        toAccountId: to ?? "",
         categoryId: "",
         pending: false,
       }}

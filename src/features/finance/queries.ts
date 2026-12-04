@@ -142,3 +142,19 @@ export async function listTransactionsForChart(fromMonth: string, toMonth: strin
   if (error) fail("o histórico", error);
   return data as Pick<Transaction, "kind" | "status" | "amount_cents" | "occurred_on">[];
 }
+
+/** Movimentações que tocam os cartões desde uma data (compras, estornos e pagamentos). */
+export async function listCardMoves(cardIds: string[], since: string) {
+  if (cardIds.length === 0) return [];
+  cardIds.forEach(assertUuid);
+  await requireUser();
+  const supabase = await createClient();
+  const ids = cardIds.join(",");
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("kind, status, amount_cents, occurred_on, account_id, to_account_id")
+    .gte("occurred_on", since)
+    .or(`account_id.in.(${ids}),to_account_id.in.(${ids})`);
+  if (error) fail("as faturas", error);
+  return data as Pick<Transaction, "kind" | "status" | "amount_cents" | "occurred_on" | "account_id" | "to_account_id">[];
+}
