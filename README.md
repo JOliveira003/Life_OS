@@ -40,6 +40,11 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
   atrasadas, contas a pagar, orçamento, metas atrasadas, lembretes), "Seu dia" com
   compromissos + rotina + tarefas em ordem de horário e marcador do "agora", próximos
   compromissos e metas
+- **Corpo:** medidas padrão (peso, cintura, quadril, peito, braço, coxa, panturrilha, % de
+  gordura) e personalizadas; registrar várias medidas de um dia de uma vez; gráfico de
+  evolução; comparação entre duas datas; histórico. **Plano alimentar**: refeições com
+  horário e o que comer, por dia da semana; marcar seguiu / em parte / pulou; adesão de 7 e
+  30 dias; refeições de hoje no "Seu dia" do Início
 - **Conta e LGPD:** exportar todos os dados (JSON), excluir a conta com todos os dados,
   páginas de privacidade e termos
 

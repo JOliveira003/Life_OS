@@ -15,6 +15,10 @@ const TABLES = [
   "goals",
   "goal_contributions",
   "goal_milestones",
+  "body_metrics",
+  "body_entries",
+  "meal_plan_items",
+  "meal_logs",
 ] as const;
 
 /** Baixa todos os dados do usuário em JSON (direito de portabilidade da LGPD). */

@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { AlertTriangle, Bell, CalendarDays, Clock, ListChecks, Repeat, Target, Wallet } from "lucide-react";
+import { AlertTriangle, Bell, CalendarDays, Clock, ListChecks, Repeat, Target, Utensils, Wallet } from "lucide-react";
 import { requireProfile } from "@/features/auth/session";
 import { listAccounts, listBudgets, listTransactionsOfMonth } from "@/features/finance/queries";
 import { listTasks } from "@/features/tasks/queries";
 import { listRoutineItems, listRoutineLogs } from "@/features/routine/queries";
 import { listEventsBetween } from "@/features/calendar/queries";
 import { listGoals } from "@/features/goals/queries";
+import { listMealLogs, listMealPlan } from "@/features/body/queries";
+import { MealCheck } from "@/features/body/components/meal-status";
+import { weekdayOf } from "@/lib/domain/zoned";
 import { TaskCheckbox } from "@/features/tasks/components/task-checkbox";
 import { RoutineCheck } from "@/features/routine/components/routine-check";
 import { goalProgressText } from "@/features/goals/components/goal-card";
@@ -46,7 +49,7 @@ type TimelineEntry = {
   time: string | null; // null = dia inteiro / sem hora
   title: string;
   sub: string;
-  kind: "event" | "routine" | "task";
+  kind: "event" | "routine" | "task" | "meal";
   color?: string;
   href: string;
   check?: React.ReactNode;
@@ -63,7 +66,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
   const month = currentMonth(tz);
   const weekAhead = addDays(today, 8);
 
-  const [accounts, monthTx, budgets, tasks, routineItems, routineLogs, events, goals] = await Promise.all([
+  const [accounts, monthTx, budgets, tasks, routineItems, routineLogs, events, goals, mealPlan, mealLogs] = await Promise.all([
     listAccounts(),
     listTransactionsOfMonth(month),
     listBudgets(month),
@@ -72,6 +75,8 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
     listRoutineLogs(addDays(today, -6), today),
     listEventsBetween(zonedToUtc(addDays(today, -1), "00:00", tz), zonedToUtc(weekAhead, "00:00", tz)),
     listGoals(),
+    listMealPlan(),
+    listMealLogs(today, today),
   ]);
 
   // ---- Finanças
@@ -137,6 +142,21 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
         check: <RoutineCheck itemId={i.id} date={today} done={done} label={i.title} />,
       };
     }),
+    ...mealPlan
+      .filter((m) => m.active && m.weekdays.includes(weekdayOf(today)))
+      .map((m) => {
+        const st = mealLogs.find((l) => l.item_id === m.id)?.status;
+        return {
+          key: `m:${m.id}`,
+          time: m.time_of_day.slice(0, 5),
+          title: m.title,
+          sub: st === "partial" ? "Refeição · seguiu em parte" : st === "skipped" ? "Refeição · pulou" : "Refeição do plano",
+          kind: "meal" as const,
+          href: "/corpo/plano",
+          done: st === "followed",
+          check: <MealCheck itemId={m.id} date={today} done={st === "followed"} label={m.title} />,
+        };
+      }),
     ...todayTasks.map((t) => ({
       key: `t:${t.id}`,
       time: null,
@@ -238,6 +258,8 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
                         <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: e.color }} aria-hidden />
                       ) : e.kind === "routine" ? (
                         <Clock className="size-3.5 shrink-0 text-muted" aria-hidden />
+                      ) : e.kind === "meal" ? (
+                        <Utensils className="size-3.5 shrink-0 text-muted" aria-hidden />
                       ) : (
                         <ListChecks className="size-3.5 shrink-0 text-muted" aria-hidden />
                       )}

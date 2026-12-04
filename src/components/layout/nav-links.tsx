@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, ListChecks, Menu, Repeat, Settings, Target, Wallet } from "lucide-react";
+import { CalendarDays, HeartPulse, House, ListChecks, Menu, Repeat, Settings, Target, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 // Só entram aqui módulos que já funcionam. Cada fase adiciona o seu.
@@ -13,6 +13,7 @@ export const NAV_ITEMS = [
   { href: "/rotina", label: "Rotina", Icon: Repeat },
   { href: "/financas", label: "Finanças", Icon: Wallet },
   { href: "/metas", label: "Metas", Icon: Target },
+  { href: "/corpo", label: "Corpo", Icon: HeartPulse },
   { href: "/configuracoes", label: "Configurações", Icon: Settings },
 ] as const;
 
@@ -24,7 +25,7 @@ const MOBILE_ITEMS = [
   { href: "/financas", label: "Finanças", Icon: Wallet },
   { href: "/mais", label: "Mais", Icon: Menu },
 ] as const;
-const UNDER_MORE = ["/mais", "/rotina", "/metas", "/configuracoes"];
+const UNDER_MORE = ["/mais", "/rotina", "/metas", "/corpo", "/configuracoes"];
 
 function useIsActive() {
   const pathname = usePathname();

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, LogOut, Repeat, Settings, Target } from "lucide-react";
+import { ChevronRight, HeartPulse, LogOut, Repeat, Settings, Target } from "lucide-react";
 import { signOut } from "@/features/auth/actions";
 
 export const metadata: Metadata = { title: "Mais" };
@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Mais" };
 const LINKS = [
   { href: "/rotina", label: "Rotina", text: "Horários do dia e consistência", Icon: Repeat },
   { href: "/metas", label: "Metas", text: "Objetivos, aportes e prazos", Icon: Target },
+  { href: "/corpo", label: "Corpo", text: "Peso, medidas e plano alimentar", Icon: HeartPulse },
   { href: "/configuracoes", label: "Configurações", text: "Perfil, tema, dados e conta", Icon: Settings },
 ];
 

@@ -53,6 +53,18 @@ export type Database = {
         };
         Relationships: [];
       };
+      body_entries: {
+        Row: { id: string; user_id: string; metric_id: string; measured_on: string; value: number; created_at: string };
+        Insert: { id?: string; user_id?: string; metric_id: string; measured_on: string; value: number; created_at?: string };
+        Update: { id?: string; user_id?: string; metric_id?: string; measured_on?: string; value?: number; created_at?: string };
+        Relationships: [];
+      };
+      body_metrics: {
+        Row: { id: string; user_id: string; name: string; unit: string; position: number; archived_at: string | null; created_at: string };
+        Insert: { id?: string; user_id?: string; name: string; unit: string; position?: number; archived_at?: string | null; created_at?: string };
+        Update: { id?: string; user_id?: string; name?: string; unit?: string; position?: number; archived_at?: string | null; created_at?: string };
+        Relationships: [];
+      };
       budgets: {
         Row: {
           category_id: string;
@@ -158,6 +170,18 @@ export type Database = {
         Row: { id: string; user_id: string; item_id: string; log_date: string; created_at: string };
         Insert: { id?: string; user_id?: string; item_id: string; log_date: string; created_at?: string };
         Update: { id?: string; user_id?: string; item_id?: string; log_date?: string; created_at?: string };
+        Relationships: [];
+      };
+      meal_logs: {
+        Row: { id: string; user_id: string; item_id: string; log_date: string; status: string; note: string; created_at: string };
+        Insert: { id?: string; user_id?: string; item_id: string; log_date: string; status: string; note?: string; created_at?: string };
+        Update: { id?: string; user_id?: string; item_id?: string; log_date?: string; status?: string; note?: string; created_at?: string };
+        Relationships: [];
+      };
+      meal_plan_items: {
+        Row: { id: string; user_id: string; title: string; time_of_day: string; description: string; weekdays: number[]; active: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id?: string; title: string; time_of_day: string; description?: string; weekdays?: number[]; active?: boolean; created_at?: string; updated_at?: string };
+        Update: { id?: string; user_id?: string; title?: string; time_of_day?: string; description?: string; weekdays?: number[]; active?: boolean; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       profiles: {
@@ -370,3 +394,8 @@ export type GoalContribution = Tables<"goal_contributions">;
 export type GoalMilestone = Tables<"goal_milestones">;
 export type RoutineItem = Tables<"routine_items">;
 export type RoutineLog = Tables<"routine_logs">;
+
+export type BodyMetric = Tables<"body_metrics">;
+export type BodyEntry = Tables<"body_entries">;
+export type MealPlanItem = Tables<"meal_plan_items">;
+export type MealLog = Omit<Tables<"meal_logs">, "status"> & { status: "followed" | "partial" | "skipped" };
