@@ -78,7 +78,7 @@ function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
     <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
       {accounts.map((a) => (
         <li key={a.id}>
-          <Link href={`/financas/contas/${a.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2/60">
+          <Link href={a.type === "credit_card" ? `/financas/cartoes/${a.id}` : `/financas/contas/${a.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2/60">
             <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: a.color }} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{a.name}</p>

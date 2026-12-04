@@ -252,6 +252,9 @@ export type Database = {
           created_at: string;
           description: string;
           id: string;
+          installment_group: string | null;
+          installment_number: number | null;
+          installment_total: number | null;
           kind: string;
           occurred_on: string;
           status: string;
@@ -266,6 +269,9 @@ export type Database = {
           created_at?: string;
           description: string;
           id?: string;
+          installment_group?: string | null;
+          installment_number?: number | null;
+          installment_total?: number | null;
           kind: string;
           occurred_on: string;
           status?: string;
@@ -280,6 +286,9 @@ export type Database = {
           created_at?: string;
           description?: string;
           id?: string;
+          installment_group?: string | null;
+          installment_number?: number | null;
+          installment_total?: number | null;
           kind?: string;
           occurred_on?: string;
           status?: string;

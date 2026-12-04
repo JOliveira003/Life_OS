@@ -136,3 +136,72 @@ function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
+
+// ---------------------------------------------------------------------------
+// Faturas por mês e parcelas
+// ---------------------------------------------------------------------------
+
+/** Data de fechamento da fatura de um mês ("AAAA-MM"). */
+export function closingDateOf(invoiceMonth: string, closingDay: number): string {
+  const [y, m] = invoiceMonth.split("-").map(Number) as [number, number];
+  return dateIn(y, m, closingDay);
+}
+
+/** Mês da fatura em que cai uma compra feita nesta data. */
+export function invoiceMonthFor(date: string, closingDay: number): string {
+  const [y, m] = date.split("-").map(Number) as [number, number];
+  const closing = dateIn(y, m, closingDay);
+  return (date < closing ? closing : dateIn(y, m + 1, closingDay)).slice(0, 7);
+}
+
+/** Compras da fatura de um mês: [fechamento anterior, fechamento deste mês). */
+export function invoiceRange(invoiceMonth: string, closingDay: number): { from: string; to: string } {
+  const [y, m] = invoiceMonth.split("-").map(Number) as [number, number];
+  return { from: dateIn(y, m - 1, closingDay), to: dateIn(y, m, closingDay) };
+}
+
+export function invoiceDue(invoiceMonth: string, closingDay: number, dueDay: number): string {
+  return dueDateFor(closingDateOf(invoiceMonth, closingDay), closingDay, dueDay);
+}
+
+/** Soma meses a uma data, mantendo o dia (ou o último dia do mês). */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return dateIn(y, m + months, d);
+}
+
+export type InstallmentPlan = { number: number; amountCents: number; date: string }[];
+
+/**
+ * Parcelas a criar.
+ * - amountIs "total": o valor da compra inteira, dividido em `total` parcelas
+ *   (centavos que sobram vão na 1ª parcela).
+ * - amountIs "each": o valor de cada parcela.
+ * - firstNumber: em qual parcela a compra está (ex.: 4 de 10). Cria da firstNumber até a última,
+ *   a primeira na data informada e as seguintes um mês depois cada.
+ */
+export function planInstallments(args: {
+  amountCents: number;
+  amountIs: "total" | "each";
+  total: number;
+  firstNumber: number;
+  firstDate: string;
+}): InstallmentPlan {
+  const { amountCents, amountIs, total, firstNumber, firstDate } = args;
+  const base = amountIs === "total" ? Math.floor(amountCents / total) : amountCents;
+  const remainder = amountIs === "total" ? amountCents - base * total : 0;
+  const plan: InstallmentPlan = [];
+  for (let n = firstNumber; n <= total; n++) {
+    plan.push({ number: n, amountCents: base + (n === 1 ? remainder : 0), date: addMonths(firstDate, n - firstNumber) });
+  }
+  return plan;
+}
+
+/** O que precisa ser pago agora: a fatura fechada (se não paga) ou a aberta. */
+export function payableNow(s: CardSummary): { amountCents: number; dueDate: string; kind: "closed" | "open"; overdue: boolean } | null {
+  if (!s.cycle) return null;
+  if (s.closedInvoice && !s.closedInvoice.paid) {
+    return { amountCents: s.closedInvoice.amountCents, dueDate: s.closedInvoice.dueDate, kind: "closed", overdue: s.closedInvoice.overdue };
+  }
+  return { amountCents: s.openInvoiceCents ?? 0, dueDate: s.cycle.openDue, kind: "open", overdue: false };
+}

@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "@/features/auth/session";
+import { requireProfile, requireUser } from "@/features/auth/session";
 import { fieldErrorsOf, textFields, type FormState } from "@/lib/forms";
-import { accountSchema, budgetSchema, categorySchema, idSchema, transactionSchema } from "./schemas";
-import { isMonth, shiftMonth } from "@/lib/domain/month";
+import { accountSchema, anticipateSchema, budgetSchema, cardPurchaseSchema, categorySchema, idSchema, transactionSchema } from "./schemas";
+import { cardCycle, planInstallments } from "@/lib/domain/cards";
+import { isMonth, shiftMonth, todayIn } from "@/lib/domain/month";
 import { SUGGESTED_CATEGORIES } from "./constants";
 
 type DbError = { code?: string; message: string } | null;
@@ -78,7 +79,7 @@ export async function saveAccount(_prev: FormState, formData: FormData): Promise
   if (!data) return { status: "error", message: "Conta não encontrada.", values };
 
   refresh();
-  redirect("/financas/contas");
+  redirect(isCard ? `/financas/cartoes/${data.id}` : "/financas/contas");
 }
 
 export async function setAccountArchived(formData: FormData) {
@@ -283,4 +284,146 @@ export async function copyPreviousBudgets(formData: FormData) {
     .map((b) => ({ category_id: b.category_id, limit_cents: b.limit_cents, month: `${month}-01` }));
   if (rows.length) await supabase.from("budgets").insert(rows);
   revalidatePath("/financas", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Cartões: compras (à vista ou parceladas), antecipação e exclusão
+// ---------------------------------------------------------------------------
+function refreshCard(cardId: string) {
+  refresh();
+  revalidatePath(`/financas/cartoes/${cardId}`);
+}
+
+export async function addCardPurchase(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const values = textFields(formData, ["cardId", "description", "amount", "amountIs", "installments", "firstNumber", "date", "categoryId"]);
+  const parsed = cardPurchaseSchema.safeParse({
+    ...values,
+    amountIs: values.amountIs || "total",
+    installments: values.installments || "1",
+    firstNumber: values.firstNumber || "1",
+  });
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  const p = parsed.data;
+
+  const supabase = await createClient();
+  const { data: card } = await supabase.from("accounts").select("id, type").eq("id", p.cardId).maybeSingle();
+  if (!card || card.type !== "credit_card") return { status: "error", message: "Cartão não encontrado.", values };
+
+  const plan = planInstallments({
+    amountCents: p.amount,
+    amountIs: p.installments === 1 ? "total" : p.amountIs,
+    total: p.installments,
+    firstNumber: p.installments === 1 ? 1 : p.firstNumber,
+    firstDate: p.date,
+  });
+  const group = p.installments > 1 ? crypto.randomUUID() : null;
+  const rows = plan.map((x) => ({
+    kind: "expense" as const,
+    status: "paid" as const,
+    account_id: p.cardId,
+    category_id: p.categoryId,
+    description: p.description,
+    amount_cents: x.amountCents,
+    occurred_on: x.date,
+    installment_group: group,
+    installment_number: group ? x.number : null,
+    installment_total: group ? p.installments : null,
+  }));
+  const { error } = await supabase.from("transactions").insert(rows);
+  if (error) return { status: "error", message: dbMessage(error, "lançamento"), values };
+
+  refreshCard(p.cardId);
+  const msg =
+    p.installments === 1
+      ? `Compra “${p.description}” lançada.`
+      : `Compra “${p.description}” lançada em ${plan.length} ${plan.length === 1 ? "parcela" : "parcelas"} (${plan[0]!.number}/${p.installments} a ${p.installments}/${p.installments}).`;
+  return {
+    status: "success",
+    message: msg,
+    values: { cardId: p.cardId, date: values.date, description: "", amount: "", amountIs: "total", installments: "1", firstNumber: "1", categoryId: "" },
+    nonce: crypto.randomUUID(),
+  };
+}
+
+/**
+ * Antecipa as parcelas futuras de uma compra: apaga as que cairiam nas próximas
+ * faturas e lança uma só, hoje, com o valor informado (com desconto) ou a soma delas.
+ */
+export async function anticipateInstallments(_prev: FormState, formData: FormData): Promise<FormState> {
+  const profile = await requireProfile();
+  const values = textFields(formData, ["cardId", "group", "amount"]);
+  const parsed = anticipateSchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  const { cardId, group, amount } = parsed.data;
+
+  const supabase = await createClient();
+  const [{ data: card }, { data: items, error }] = await Promise.all([
+    supabase.from("accounts").select("id, closing_day").eq("id", cardId).maybeSingle(),
+    supabase.from("transactions").select("*").eq("installment_group", group).eq("account_id", cardId).order("installment_number"),
+  ]);
+  if (error || !card || !items?.length) return { status: "error", message: "Compra não encontrada.", values };
+
+  const today = todayIn(profile.timezone);
+  const firstFuture = card.closing_day ? cardCycle(today, card.closing_day, card.closing_day).nextClosing : addDaysIso(today, 1);
+  const future = items.filter((t) => t.occurred_on >= firstFuture);
+  if (future.length === 0) return { status: "error", message: "Não há parcelas futuras para antecipar.", values };
+
+  const sum = future.reduce((s, t) => s + t.amount_cents, 0);
+  const value = amount ?? sum;
+  if (value > sum) return { status: "error", fieldErrors: { amount: ["O valor antecipado não pode ser maior que a soma das parcelas."] }, values };
+  const first = future[0]!;
+  const last = future.at(-1)!;
+
+  const { error: delErr } = await supabase.from("transactions").delete().in("id", future.map((t) => t.id));
+  if (delErr) return { status: "error", message: "Não foi possível antecipar agora.", values };
+  const { error: insErr } = await supabase.from("transactions").insert({
+    kind: "expense",
+    status: "paid",
+    account_id: cardId,
+    category_id: first.category_id,
+    description:
+      first.installment_number === last.installment_number
+        ? `${first.description} (antecipação da parcela ${first.installment_number})`
+        : `${first.description} (antecipação das parcelas ${first.installment_number} a ${last.installment_number})`,
+    amount_cents: value,
+    occurred_on: today,
+  });
+  if (insErr) {
+    // Tenta desfazer: recoloca as parcelas apagadas.
+    await supabase.from("transactions").insert(
+      future.map((t) => ({
+        kind: t.kind,
+        status: t.status,
+        account_id: t.account_id,
+        category_id: t.category_id,
+        description: t.description,
+        amount_cents: t.amount_cents,
+        occurred_on: t.occurred_on,
+        installment_group: t.installment_group,
+        installment_number: t.installment_number,
+        installment_total: t.installment_total,
+      })),
+    );
+    return { status: "error", message: "Não foi possível antecipar agora.", values };
+  }
+  refreshCard(cardId);
+  redirect(`/financas/cartoes/${cardId}?aviso=antecipado`);
+}
+
+/** Exclui a compra inteira (todas as parcelas). */
+export async function deleteInstallmentGroup(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const group = formData.get("id");
+  if (typeof group !== "string" || !idSchema.safeParse({ id: group }).success) return { status: "error", message: "Compra não encontrada." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("transactions").delete().eq("installment_group", group).select("account_id");
+  if (error || !data?.length) return { status: "error", message: "Não foi possível excluir agora." };
+  refreshCard(data[0]!.account_id);
+  redirect(`/financas/cartoes/${data[0]!.account_id}`);
+}
+
+function addDaysIso(iso: string, days: number) {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }

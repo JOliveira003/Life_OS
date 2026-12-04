@@ -68,7 +68,10 @@ function Row({
         style={{ backgroundColor: t.kind === "transfer" ? "var(--line-strong)" : (category?.color ?? "var(--line-strong)") }}
       />
       <Link href={`/financas/lancamentos/${t.id}`} className="min-w-0 flex-1 rounded-sm hover:underline hover:underline-offset-4">
-        <span className="block truncate text-sm font-medium">{t.description}</span>
+        <span className="block truncate text-sm font-medium">
+          {t.description}
+          {t.installment_total && <span className="ml-1.5 text-xs font-normal text-muted">{t.installment_number}/{t.installment_total}</span>}
+        </span>
         <span className="block truncate text-xs text-muted">{where}</span>
       </Link>
       {pending && (

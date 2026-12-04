@@ -86,3 +86,53 @@ describe("resumo do cartão", () => {
     expect(simple).toMatchObject({ owedCents: 7000, availableCents: 3000, cycle: null, openInvoiceCents: null });
   });
 });
+
+import { addMonths, invoiceDue, invoiceMonthFor, invoiceRange, payableNow, planInstallments } from "@/lib/domain/cards";
+
+describe("faturas por mês", () => {
+  it("compra antes do fechamento cai na fatura do mês; no dia ou depois, na seguinte", () => {
+    expect(invoiceMonthFor("2026-12-09", 10)).toBe("2026-12");
+    expect(invoiceMonthFor("2026-12-10", 10)).toBe("2027-01");
+    expect(invoiceMonthFor("2026-12-31", 10)).toBe("2027-01");
+  });
+  it("intervalo e vencimento da fatura", () => {
+    expect(invoiceRange("2026-12", 10)).toEqual({ from: "2026-11-10", to: "2026-12-10" });
+    expect(invoiceDue("2026-12", 10, 17)).toBe("2026-12-17");
+    expect(invoiceDue("2026-12", 28, 5)).toBe("2027-01-05");
+  });
+  it("soma meses respeitando o fim do mês", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-12-15", 3)).toBe("2027-03-15");
+  });
+});
+
+describe("parcelas", () => {
+  it("divide o total e põe os centavos que sobram na 1ª", () => {
+    const p = planInstallments({ amountCents: 100000, amountIs: "total", total: 3, firstNumber: 1, firstDate: "2026-12-04" });
+    expect(p).toEqual([
+      { number: 1, amountCents: 33334, date: "2026-12-04" },
+      { number: 2, amountCents: 33333, date: "2027-01-04" },
+      { number: 3, amountCents: 33333, date: "2027-02-04" },
+    ]);
+    expect(p.reduce((s, x) => s + x.amountCents, 0)).toBe(100000);
+  });
+  it("compra em andamento: parcela 4 de 10, valor de cada parcela", () => {
+    const p = planInstallments({ amountCents: 12000, amountIs: "each", total: 10, firstNumber: 4, firstDate: "2026-12-04" });
+    expect(p).toHaveLength(7);
+    expect(p[0]).toEqual({ number: 4, amountCents: 12000, date: "2026-12-04" });
+    expect(p.at(-1)).toEqual({ number: 10, amountCents: 12000, date: "2027-06-04" });
+  });
+  it("à vista é uma parcela só", () => {
+    expect(planInstallments({ amountCents: 5000, amountIs: "total", total: 1, firstNumber: 1, firstDate: "2026-12-04" })).toEqual([{ number: 1, amountCents: 5000, date: "2026-12-04" }]);
+  });
+  it("parcelas futuras não entram na fatura aberta", () => {
+    // TV 3x de R$ 100 comprada em 05/12; fechamento dia 10.
+    const moves = planInstallments({ amountCents: 30000, amountIs: "total", total: 3, firstNumber: 1, firstDate: "2026-12-05" }).map((x) => ({
+      kind: "expense" as const, status: "paid" as const, amount_cents: x.amountCents, occurred_on: x.date, account_id: "c", to_account_id: null,
+    }));
+    const s = summarizeCard({ cardId: "c", balanceCents: -30000, limitCents: null, closingDay: 10, dueDay: 17, moves, today: "2026-12-06" });
+    expect(s.openInvoiceCents).toBe(10000); // só a 1ª parcela
+    expect(s.owedCents).toBe(30000); // dívida total inclui as futuras
+    expect(payableNow(s)).toEqual({ amountCents: 10000, dueDate: "2026-12-17", kind: "open", overdue: false });
+  });
+});

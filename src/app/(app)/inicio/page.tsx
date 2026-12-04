@@ -14,6 +14,7 @@ import { RoutineCheck } from "@/features/routine/components/routine-check";
 import { goalProgressText } from "@/features/goals/components/goal-card";
 import { Balance } from "@/features/finance/components/amount";
 import { cardSummaries } from "@/features/finance/cards";
+import { payableNow } from "@/lib/domain/cards";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
@@ -77,7 +78,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
   const activeAccounts = accounts.filter((a) => !a.archived_at && a.type !== "credit_card");
   const total = activeAccounts.reduce((s, a) => s + a.balance_cents, 0);
   const cards = await cardSummaries(accounts, today);
-  const owedOnCards = cards.reduce((s, c) => s + c.summary.owedCents, 0);
+  const cardsToPay = cards.reduce((s, c) => s + (payableNow(c.summary)?.amountCents ?? 0), 0);
   const fin = summarize(monthTx);
   const spentBy = new Map(fin.byCategory.map((c) => [c.categoryId, c.expenseCents]));
   const budgetAlerts = budgets.filter((b) => budgetStatus(spentBy.get(b.category_id) ?? 0, b.limit_cents).level !== "ok");
@@ -155,10 +156,11 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
   for (const r of reminders) alerts.push({ tone: "info", text: `Lembrete: ${r.title} às ${r.startTime}`, href: r.href });
   if (overdueTasks.length) alerts.push({ tone: "danger", text: `${overdueTasks.length} ${overdueTasks.length === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`, href: "/tarefas?ver=hoje" });
   for (const c of cards) {
-    const inv = c.summary.closedInvoice;
-    if (!inv || inv.paid) continue;
-    if (inv.overdue) alerts.push({ tone: "danger", text: `Fatura do ${c.name} venceu em ${inv.dueDate.slice(8)}/${inv.dueDate.slice(5, 7)} · ${formatBRL(inv.amountCents)}`, href: "/financas" });
-    else if (inv.dueDate <= addDays(today, 5)) alerts.push({ tone: "warning", text: `Fatura do ${c.name} vence ${inv.dueDate === today ? "hoje" : `em ${inv.dueDate.slice(8)}/${inv.dueDate.slice(5, 7)}`} · ${formatBRL(inv.amountCents)}`, href: "/financas" });
+    const pay = payableNow(c.summary);
+    if (!pay || pay.amountCents <= 0) continue;
+    const when = `${pay.dueDate.slice(8)}/${pay.dueDate.slice(5, 7)}`;
+    if (pay.overdue) alerts.push({ tone: "danger", text: `Fatura do ${c.name} venceu em ${when} · ${formatBRL(pay.amountCents)}`, href: `/financas/cartoes/${c.id}` });
+    else if (pay.dueDate <= addDays(today, 5)) alerts.push({ tone: "warning", text: `Fatura do ${c.name} vence ${pay.dueDate === today ? "hoje" : `em ${when}`} · ${formatBRL(pay.amountCents)}`, href: `/financas/cartoes/${c.id}` });
   }
   if (billsSoon.length) alerts.push({ tone: "warning", text: `${billsSoon.length} ${billsSoon.length === 1 ? "conta a pagar" : "contas a pagar"} até ${dayHeading(addDays(today, 3)).split(", ")[1]} · ${formatBRL(billsSoon.reduce((s, t) => s + t.amount_cents, 0))}`, href: `/financas/lancamentos?mes=${month}` });
   if (budgetAlerts.length) alerts.push({ tone: "warning", text: `${budgetAlerts.length} ${budgetAlerts.length === 1 ? "categoria perto ou acima" : "categorias perto ou acima"} do orçamento`, href: "/financas/orcamento" });
@@ -180,7 +182,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/inicio">["sear
       </header>
 
       <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat href="/financas" Icon={Wallet} label="Saldo nas contas" value={activeAccounts.length ? <Balance cents={total} /> : "—"} note={owedOnCards > 0 ? `Cartões: deve ${formatBRL(owedOnCards)}` : activeAccounts.length ? `Mês: +${formatBRL(fin.incomeCents)} / −${formatBRL(fin.expenseCents)}` : "Cadastre uma conta"} warn={false} />
+        <Stat href="/financas" Icon={Wallet} label="Saldo nas contas" value={activeAccounts.length ? <Balance cents={total} /> : "—"} note={cardsToPay > 0 ? `Faturas a pagar: ${formatBRL(cardsToPay)}` : activeAccounts.length ? `Mês: +${formatBRL(fin.incomeCents)} / −${formatBRL(fin.expenseCents)}` : "Cadastre uma conta"} warn={false} />
         <Stat href="/tarefas?ver=hoje" Icon={ListChecks} label="Tarefas abertas" value={String(openTasks.length)} note={overdueTasks.length ? `${overdueTasks.length} atrasada(s)` : "Nenhuma atrasada"} warn={overdueTasks.length > 0} />
         <Stat href="/rotina" Icon={Repeat} label="Rotina de hoje" value={routineToday.length ? `${routineDone}/${routineToday.length}` : "—"} note={routineWeek.percent !== null ? `${routineWeek.percent}% nos últimos 7 dias` : "Monte sua rotina"} />
         <Stat href="/agenda" Icon={CalendarDays} label="Compromissos hoje" value={String(eventsToday.length)} note={upcoming.length ? `${upcoming.length} nos próximos dias` : "Nada nos próximos dias"} />

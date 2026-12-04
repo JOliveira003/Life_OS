@@ -158,3 +158,45 @@ export async function listCardMoves(cardIds: string[], since: string) {
   if (error) fail("as faturas", error);
   return data as Pick<Transaction, "kind" | "status" | "amount_cents" | "occurred_on" | "account_id" | "to_account_id">[];
 }
+
+/** Lançamentos que tocam um cartão num intervalo [from, to): compras, estornos e pagamentos. */
+export async function listCardItems(cardId: string, from: string, to: string): Promise<Transaction[]> {
+  assertUuid(cardId);
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("*")
+    .or(`account_id.eq.${cardId},to_account_id.eq.${cardId}`)
+    .gte("occurred_on", from)
+    .lt("occurred_on", to)
+    .order("occurred_on", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) fail("a fatura", error);
+  return data as Transaction[];
+}
+
+/** Última data de cada compra parcelada (para saber quais ainda têm parcelas futuras). */
+export async function lastInstallmentDates(groups: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (groups.length === 0) return out;
+  groups.forEach(assertUuid);
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("transactions").select("installment_group, occurred_on").in("installment_group", groups);
+  if (error) fail("as parcelas", error);
+  for (const t of data) {
+    const g = t.installment_group!;
+    if (!out.has(g) || t.occurred_on > out.get(g)!) out.set(g, t.occurred_on);
+  }
+  return out;
+}
+
+export async function listInstallmentGroup(group: string): Promise<Transaction[]> {
+  assertUuid(group);
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("transactions").select("*").eq("installment_group", group).order("installment_number");
+  if (error) fail("as parcelas", error);
+  return data as Transaction[];
+}

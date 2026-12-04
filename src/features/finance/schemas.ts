@@ -116,3 +116,44 @@ export const budgetSchema = z.object({
     return cents;
   }),
 });
+
+export const cardPurchaseSchema = z
+  .object({
+    cardId: uuid,
+    description: z.string().trim().min(1, "Descreva a compra.").max(120, "Use no máximo 120 caracteres."),
+    amount: z.string().transform((v, ctx) => {
+      const cents = parseMoneyInput(v);
+      if (cents === null || cents <= 0) {
+        ctx.addIssue({ code: "custom", message: "Informe um valor maior que zero. Ex.: 89,90" });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+    amountIs: z.enum(["total", "each"]),
+    installments: z.coerce.number().int().min(1, "Mínimo 1.").max(72, "Máximo 72 parcelas."),
+    firstNumber: z.coerce.number().int().min(1, "Mínimo 1."),
+    date: z.string().refine(isIsoDate, "Informe uma data válida."),
+    categoryId: optionalUuid,
+  })
+  .superRefine((v, ctx) => {
+    if (v.firstNumber > v.installments) {
+      ctx.addIssue({ code: "custom", path: ["firstNumber"], message: "A parcela atual não pode passar do total." });
+    }
+    if (v.amountIs === "total" && v.amount < v.installments) {
+      ctx.addIssue({ code: "custom", path: ["amount"], message: "Valor pequeno demais para tantas parcelas." });
+    }
+  });
+
+export const anticipateSchema = z.object({
+  cardId: uuid,
+  group: uuid,
+  amount: z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null; // sem desconto
+    const cents = parseMoneyInput(v);
+    if (cents === null || cents <= 0) {
+      ctx.addIssue({ code: "custom", message: "Valor inválido." });
+      return z.NEVER;
+    }
+    return cents;
+  }),
+});

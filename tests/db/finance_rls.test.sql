@@ -184,4 +184,30 @@ begin
   end;
 end $$;
 commit;
+-- Parcelas: grupo consistente.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', true);
+do $$
+declare cartao uuid; g uuid := gen_random_uuid();
+begin
+  select id into cartao from public.accounts where type = 'credit_card' limit 1;
+  insert into public.transactions (kind, amount_cents, occurred_on, account_id, description, installment_group, installment_number, installment_total)
+    select 'expense', 10000, ('2026-12-05'::date + (n - 1) * interval '1 month')::date, cartao, 'TV', g, n, 10 from generate_series(1, 10) n;
+  assert (select count(*) from public.transactions where installment_group = g) = 10, 'parcelas não criadas';
+  begin
+    insert into public.transactions (kind, amount_cents, occurred_on, account_id, description, installment_group, installment_number, installment_total)
+      values ('expense', 1, '2026-12-01', cartao, 'x', g, 11, 10);
+    raise exception 'FALHOU: parcela 11 de 10';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.transactions (kind, amount_cents, occurred_on, account_id, description, installment_number)
+      values ('expense', 1, '2026-12-01', cartao, 'x', 1);
+    raise exception 'FALHOU: parcela sem grupo';
+  exception when check_violation then null;
+  end;
+end $$;
+commit;
+
 select 'finance_rls: ok' as resultado;

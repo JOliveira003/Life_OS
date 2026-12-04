@@ -57,11 +57,11 @@ export function AccountForm({ defaults }: { defaults: AccountDefaults }) {
         <>
           <div className="grid gap-5 sm:grid-cols-2">
             <MoneyField
-              label="Quanto você deve hoje"
+              label="Dívida anterior (opcional)"
               name="openingBalance"
               defaultValue={v.openingBalance}
               errors={f?.openingBalance}
-              hint="Tudo o que está em aberto no cartão agora (fatura atual + parcelas futuras, se quiser). Deixe vazio se não deve nada."
+              hint="Deixe vazio e lance as compras e parcelas dentro do cartão: assim cada fatura fica certa. Use só para uma dívida que não quer detalhar."
             />
             <MoneyField label="Limite" name="creditLimit" defaultValue={v.creditLimit} errors={f?.creditLimit} hint="Opcional. Mostra quanto ainda pode usar." />
           </div>

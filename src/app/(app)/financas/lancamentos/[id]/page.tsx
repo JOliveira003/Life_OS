@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { getTransaction, listAccounts, listCategories } from "@/features/finance/queries";
 import { deleteTransaction } from "@/features/finance/actions";
@@ -43,7 +44,21 @@ async function EditTransaction({ params }: { params: PageProps<"/financas/lancam
           cancelHref={`/financas/lancamentos?mes=${t.occurred_on.slice(0, 7)}`}
         />
       </div>
-      <ConfirmDelete action={deleteTransaction} id={t.id} label="Excluir lançamento" />
+      {t.installment_group ? (
+        <div className="space-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4 text-sm">
+          <p>
+            Parcela <strong>{t.installment_number}/{t.installment_total}</strong>. As alterações acima valem só para esta parcela.
+          </p>
+          <Link href={`/financas/cartoes/${t.account_id}/antecipar?grupo=${t.installment_group}`} className="underline underline-offset-4">
+            Ver todas as parcelas, antecipar ou excluir a compra inteira
+          </Link>
+          <div className="pt-2">
+            <ConfirmDelete action={deleteTransaction} id={t.id} label="Excluir só esta parcela" />
+          </div>
+        </div>
+      ) : (
+        <ConfirmDelete action={deleteTransaction} id={t.id} label="Excluir lançamento" />
+      )}
     </>
   );
 }

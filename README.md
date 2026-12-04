@@ -18,7 +18,11 @@ Stack: Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4
 - **Cartões de crédito:** limite, dia de fechamento e de vencimento; quanto deve em cada
   cartão, fatura fechada (a pagar, paga ou vencida) e fatura aberta, limite disponível;
   compras no cartão contam no orçamento mas não mexem no saldo; "Pagar fatura" lança a
-  transferência da conta para o cartão; o saldo da Visão geral soma só as contas
+  transferência da conta para o cartão; o saldo da Visão geral soma só as contas.
+  Aba **Cartões**: página de cada cartão com a fatura do mês (navegue entre anteriores e
+  futuras), lançar compra à vista ou parcelada (até 72x, inclusive compra já em andamento,
+  ex.: parcela 4 de 10), antecipar parcelas (com desconto opcional) e excluir a compra inteira;
+  na Visão geral e no Início, "a pagar até dd/mm" por cartão
 - **Orçamento:** limite mensal por categoria de despesa, alerta a partir de 80%, aviso de
   estouro, cópia dos limites do mês anterior; gráfico de receitas x despesas dos últimos 6 meses
 - **Tarefas:** listas com cor, prioridade, prazo, anotações, subtarefas (um nível), visões
